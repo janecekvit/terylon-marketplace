@@ -35,7 +35,7 @@ function eventsLogs(terylon: ReturnType<typeof world>): string[] {
   return terylon.logs.filter(log => log.to === 'debug' && log.text.startsWith('terylon-pane: events:')).map(log => log.text)
 }
 
-test('A STORE THAT REFUSES does not stop the done-signal: events_since is called, the story told once, the Status tab says why', async ($, on) => {
+test('A STORE THAT REFUSES posts the done-signal in no session, the one the owner sees included, and the Status tab says why', async ($, on) => {
   // A store the engine refuses: every call on $.store rejects with the words beneath it.
   on('store.get', async () => ({ deny: STORE_REFUSAL }) as never)
   on('store.set', async () => ({ deny: STORE_REFUSAL }) as never)
@@ -45,32 +45,20 @@ test('A STORE THAT REFUSES does not stop the done-signal: events_since is called
   let moved: Record<string, unknown>[] = []
   terylon.answers.events_since = (args: Record<string, unknown>) => events(Number(args.since), moved.filter(event => Number(event.seq) > Number(args.since)), 18100)
   await $.session.start(SESSION)
-  // With no lease the store can keep, the session the owner sees posts: its band is drawn.
+  // The owner sees this session: with no lease and no mark the store can keep, it still posts nothing, since every
+  // other session the owner sees or types in would post the same signal.
   await (await $.ui.mount(BAND)).unmount()
   await terylon.clock.settle()
 
-  // The first look starts from the head, kept in memory: nothing of the past is told.
-  expect(terylon.calls.filter(call => call.tool === 'events_since').map(call => call.args)).toEqual([{ since: 0, limit: 1 }])
-  expect(terylon.prompts).toEqual([])
-
   moved = [storyMoved(18101, 327, 'Events since the last look', 'verified')]
   await terylon.clock.advance(30000)
-  expect(terylon.calls.filter(call => call.tool === 'events_since').at(-1)?.args).toEqual({ since: 18100, limit: 500 })
-  expect(terylon.prompts).toHaveLength(1)
-  expect(terylon.prompts[0]).toStartWith('Story #327')
-  expect(terylon.toasts).toEqual(['Terylon: #327 verified, waiting for merge'])
-
-  // Told once: the signal is kept in memory where the store refuses it.
   await terylon.clock.advance(30000)
-  expect(terylon.prompts).toHaveLength(1)
+  expect(terylon.calls.filter(call => call.tool === 'events_since')).toEqual([])
+  expect(terylon.prompts).toEqual([])
+  expect(terylon.toasts).toEqual([])
 
   // THE OWNER'S NEXT RUN SHOWS WHERE IT STOPS: each step of the events path in claude --debug.
-  expect(eventsLogs(terylon).some(line => line.startsWith('terylon-pane: events: stopped (store): reading lastSeq from the store failed:') && line.endsWith(STORE_REFUSAL))).toBe(true)
-  expect(eventsLogs(terylon)).toEqual(expect.arrayContaining([
-    'terylon-pane: events: calling events_since since 18100',
-    'terylon-pane: events: events_since answered 1 events, last 18101',
-    'terylon-pane: events: posting the done-signal 327:verified:4be21c0aaaa',
-  ]))
+  expect(eventsLogs(terylon).some(line => line.startsWith('terylon-pane: events: stopped (store): reading signaller from the store failed:') && line.endsWith(STORE_REFUSAL))).toBe(true)
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
@@ -92,7 +80,34 @@ test('A STORE THAT REFUSES does not stop the done-signal: events_since is called
   }
 })
 
-test('A STORE THAT NEVER ANSWERS holds no poll: the next tick reads the queue and events_since again', async ($, on) => {
+test('A STORE THAT KEEPS THE LEASE BUT REFUSES THE PLACE does not stop the done-signal: the place is kept in memory, the story told once', async ($, on) => {
+  // The lease, the mark and the claims are kept; every other key the store refuses.
+  const kept = new Map<string, unknown>()
+  const isRefused = (key: string): boolean => !['signaller', 'home'].includes(key) && !key.startsWith('claim')
+  on('session.id', async () => ({ value: 'session-a' }) as never)
+  on('store.get', async ($_, e) => (isRefused(e.key) ? { deny: STORE_REFUSAL } : { value: kept.get(e.key) }) as never)
+  on('store.set', async ($_, e) => {
+    if (isRefused(e.key)) {
+      return { deny: STORE_REFUSAL } as never
+    }
+    kept.set(e.key, e.value)
+    return { value: undefined } as never
+  })
+  const terylon = world(on, { store: null })
+  let moved: Record<string, unknown>[] = []
+  terylon.answers.events_since = (args: Record<string, unknown>) => events(Number(args.since), moved.filter(event => Number(event.seq) > Number(args.since)), 18100)
+  await $.session.start(SESSION)
+  await terylon.clock.settle()
+  expect((kept.get('signaller') as { session?: string } | undefined)?.session).toBe('session-a')
+
+  moved = [storyMoved(18101, 327, 'Events since the last look', 'verified')]
+  await terylon.clock.advance(30000)
+  await terylon.clock.advance(30000)
+  expect(terylon.prompts.filter(prompt => prompt.startsWith('Story #327'))).toHaveLength(1)
+  expect(eventsLogs(terylon).some(line => line.startsWith('terylon-pane: events: stopped (store): reading lastSeq from the store failed:'))).toBe(true)
+})
+
+test('A STORE THAT NEVER ANSWERS holds no poll: the next tick reads the queue again, and no session reads the events', async ($, on) => {
   on('store.get', async () => new Promise(() => undefined) as never)
   on('store.set', async () => new Promise(() => undefined) as never)
   const terylon = world(on, { store: null })
@@ -102,7 +117,8 @@ test('A STORE THAT NEVER ANSWERS holds no poll: the next tick reads the queue an
   await terylon.clock.advance(30000)
 
   expect(terylon.calls.filter(call => call.tool === 'work_in_flight').length).toBeGreaterThanOrEqual(3)
-  expect(terylon.calls.filter(call => call.tool === 'events_since').length).toBeGreaterThanOrEqual(2)
+  // A store that does not answer keeps no lease either: the queue goes on, and no session reads the events or posts.
+  expect(terylon.calls.filter(call => call.tool === 'events_since').length).toBe(0)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await moreWith(ui, 'fold-diagnostics')
@@ -369,7 +385,7 @@ test('A PART OF THE STATUS TAB THAT THROWS is one problem with its reason and st
     expect(await ui.find({ type: 'Text', text: exact('Terylon') })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: exact('Slots') })).toBeDefined()
     expect(await ui.find({ key: 'fold-policy' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: exact('terylon-pane 1.25.0') })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: exact('terylon-pane 1.26.0') })).toBeDefined()
     await ui.unmount()
   }
   expect(terylon.logs.some(log => log.to === 'debug' && log.text.startsWith("terylon-pane: Health's alerts did not draw: "))).toBe(true)
@@ -461,7 +477,7 @@ test('TERYLON_PANE_STATUS=minimal draws Health as plain lines alone: no card, no
     await pill(ui, 'tab-status')
     expect(await ui.find({ type: 'Text', text: exact('Terylon: all well') })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: exact('Problems: 0') })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: exact('terylon-pane 1.25.0') })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: exact('terylon-pane 1.26.0') })).toBeDefined()
     expect(await ui.findAll({ type: 'Svg' })).toEqual([])
     expect(await ui.find({ type: 'Text', text: exact('Terylon') })).toBeUndefined()
     await ui.unmount()

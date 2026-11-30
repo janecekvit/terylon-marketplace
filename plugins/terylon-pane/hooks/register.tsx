@@ -151,7 +151,7 @@ type Reset = { from: number; head: number | null; refused: string | null }
 export const PANE = 'terylon'
 
 // The mod's version, said on Health: a node test holds it to plugin.json.
-export const MOD_VERSION = '1.25.0'
+export const MOD_VERSION = '1.26.0'
 
 // How often the pane asks Terylon, and how often it retries while Terylon does not answer.
 export const POLL_MS = 30000
@@ -384,6 +384,9 @@ let isUnattended = false
 let sessionFolder = SESSION_FOLDER
 let isSeen = false
 let typedAt: number | null = null
+// WHY THIS SESSION POSTS NO DONE-SIGNAL BY RULE, or null: 'off' where TERYLON_PANE_SIGNALS=off turns them off here, 'store'
+// where the store keeps no lease and no mark, so no session can know it is the one. Never the missing-signaller problem.
+let signalsWithheld: 'off' | 'store' | null = null
 
 // WHETHER THE MAIN LOOP'S TURN RUNS, from turn.start and turn.complete: a prompt submitted meanwhile waits for its end.
 let isTurnRunning = false
@@ -644,7 +647,7 @@ async function watchEvents($: EngineInterface): Promise<void> {
     // ANOTHER SESSION READS THE EVENTS while this one does not hold the lease: its silence is no problem.
     const silentSince = current.signaller === 'this' && since !== null && now - since > EVENTS_SILENT_MILLISECONDS ? since : null
     // NO SESSION POSTS THE DONE-SIGNAL for longer than a lease: a problem, never a quiet "none".
-    const missingSince = current.signaller === 'none' && current.signallerSince !== null && now - current.signallerSince > LEASE_MILLISECONDS ? current.signallerSince : null
+    const missingSince = signalsWithheld === null && current.signaller === 'none' && current.signallerSince !== null && now - current.signallerSince > LEASE_MILLISECONDS ? current.signallerSince : null
 
     return silentSince === current.eventsSilentSince && missingSince === current.signallerMissingSince ? current : { ...EMPTY_SNAPSHOT, ...current, eventsSilentSince: silentSince, signallerMissingSince: missingSince }
   })
@@ -1390,13 +1393,19 @@ async function isSignaller($: EngineInterface, now: number): Promise<boolean> {
   const isOwners = isSeen || typedAt !== null
   const answered = await storeCall($, () => $.store.get(STORE_SIGNALLER))
 
-  // A STORE THAT REFUSES keeps no lease: only a session the owner sees or types in posts.
+  // A STORE THAT REFUSES keeps no lease and no mark: no session can know it is the one, so none posts. Every session
+  // the owner types in posting the same signal is worse than none; Health says the store refused and how to fix it.
   if ('error' in answered) {
     storeRefusals += 1
+    signalsWithheld = 'store'
     await eventsFailed($, 'store', COPY.storeReadFailed(STORE_SIGNALLER, answered.error))
-    await showSignaller($, isOwners ? 'this' : 'none', null)
+    await showSignaller($, 'none', null)
 
-    return isOwners
+    return false
+  }
+
+  if (signalsWithheld === 'store') {
+    signalsWithheld = null
   }
 
   const lease = leaseOf(answered.value)
@@ -1430,9 +1439,10 @@ async function isSignaller($: EngineInterface, now: number): Promise<boolean> {
   const written = await storeCall($, () => $.store.set(STORE_SIGNALLER, { session: sessionId, since, until: now + LEASE_MILLISECONDS, seen: isOwners }))
 
   if ('error' in written) {
-    await showSignaller($, isOwners ? 'this' : 'none', null)
+    signalsWithheld = 'store'
+    await showSignaller($, 'none', null)
 
-    return isOwners
+    return false
   }
 
   // COMPARE AND SET: two sessions that took an empty lease in one tick read it back, and only the last write holds it.
@@ -1567,6 +1577,13 @@ async function tick($: EngineInterface, isStart: boolean): Promise<void> {
 
     // TEST MODE TAKES NO PART IN THE SIGNALS: no lease and no read of the shared store, and other sessions keep working.
     if ((await read($, testMode)).isOn) {
+      return
+    }
+
+    // SIGNALS TURNED OFF HERE take no lease and post nothing; the session marked as Terylon's, or another, posts them.
+    if (signalsWithheld === 'off') {
+      await showSignaller($, 'none', null)
+
       return
     }
 
@@ -3251,6 +3268,13 @@ export const register: Register = on => {
     // /terylon-cockpit test off still ends it. Any other value, or none, changes nothing.
     if (!isStarted && (await $.env.get('TERYLON_PANE_TEST_MODE')) === 'on') {
       await setTestMode($, true, false)
+    }
+
+    // SIGNALS OFF FROM THE ENVIRONMENT: TERYLON_PANE_SIGNALS=off, in a project's settings, keeps every session there from
+    // posting a done-signal or the catch-up summary. Any other value, or none, changes nothing.
+    if ((await $.env.get('TERYLON_PANE_SIGNALS')) === 'off') {
+      signalsWithheld = 'off'
+      debug($, 'TERYLON_PANE_SIGNALS=off: this session posts no done-signal')
     }
 
     await start($, e.cwd)

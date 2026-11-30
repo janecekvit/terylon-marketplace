@@ -631,6 +631,24 @@ const MUTATIONS = [
         replace: "    throw new Error(answered.error)\n",
     },
     {
+        name: "a store that refuses lets the session the owner sees post again",
+        file: "hooks/register.tsx",
+        find: "    signalsWithheld = 'store'\n    await eventsFailed($, 'store', COPY.storeReadFailed(STORE_SIGNALLER, answered.error))\n    await showSignaller($, 'none', null)\n\n    return false\n",
+        replace: "    signalsWithheld = 'store'\n    await eventsFailed($, 'store', COPY.storeReadFailed(STORE_SIGNALLER, answered.error))\n    await showSignaller($, isOwners ? 'this' : 'none', null)\n\n    return isOwners\n",
+    },
+    {
+        name: "TERYLON_PANE_SIGNALS=off no longer turns the signals off",
+        file: "hooks/register.tsx",
+        find: "    if ((await $.env.get('TERYLON_PANE_SIGNALS')) === 'off') {\n",
+        replace: "    if (false) {\n",
+    },
+    {
+        name: "signals withheld by rule are said as no session posting them again",
+        file: "hooks/register.tsx",
+        find: "signalsWithheld === null && current.signaller === 'none'",
+        replace: "current.signaller === 'none'",
+    },
+    {
         name: "the events path no longer reaches the debug log",
         file: "hooks/register.tsx",
         find: "  note($, `terylon-pane: events: ${line}`)\n",
