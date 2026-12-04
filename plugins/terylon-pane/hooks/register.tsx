@@ -1390,6 +1390,13 @@ function shortId(id: string): string {
 // an empty or lapsed lease, and the one whose write is read back holds it. The owner's typing, or a band drawn where the
 // holder's never was, moves it; a session nobody is at never takes it, and a lease naming this session is always renewed.
 async function isSignaller($: EngineInterface, now: number): Promise<boolean> {
+  // SIGNALS TURNED OFF HERE take no lease and post nothing; the session marked as Terylon's, or another, posts them.
+  if (signalsWithheld === 'off') {
+    await showSignaller($, 'none', null)
+
+    return false
+  }
+
   const isOwners = isSeen || typedAt !== null
   const answered = await storeCall($, () => $.store.get(STORE_SIGNALLER))
 
@@ -1577,13 +1584,6 @@ async function tick($: EngineInterface, isStart: boolean): Promise<void> {
 
     // TEST MODE TAKES NO PART IN THE SIGNALS: no lease and no read of the shared store, and other sessions keep working.
     if ((await read($, testMode)).isOn) {
-      return
-    }
-
-    // SIGNALS TURNED OFF HERE take no lease and post nothing; the session marked as Terylon's, or another, posts them.
-    if (signalsWithheld === 'off') {
-      await showSignaller($, 'none', null)
-
       return
     }
 
