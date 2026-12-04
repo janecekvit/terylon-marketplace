@@ -253,13 +253,12 @@ test('EVERY SESSION BUSY: the lease is still taken with no lease to find, and th
 })
 
 test('NO SIGNALLER FOR LONGER THAN A LEASE is a problem on the Status tab with its steps, never a quiet none', async ($, on) => {
-  on('store.get', async () => ({ deny: 'EACCES: permission denied' }) as never)
-  on('store.set', async () => ({ deny: 'EACCES: permission denied' }) as never)
+  const kept = machine(on, SEEN)
   const terylon = world(on, { store: null })
-  await $.session.start(SESSION)
+  await $.session.start({ ...SESSION, surface: null, isInteractive: false } as never)
   await terylon.clock.settle()
 
-  // Nobody has seen this session yet, and the store keeps no lease: no session signals.
+  // Nobody is at this session, and no other holds the lease: no session signals.
   await terylon.clock.advance(30000)
   await terylon.clock.advance(30000)
   await terylon.clock.advance(30000)
@@ -273,8 +272,74 @@ test('NO SIGNALLER FOR LONGER THAN A LEASE is a problem on the Status tab with i
   await terylon.clock.advance(30000)
   await terylon.clock.advance(10000)
   expect(await ui.find({ type: 'Text', text: exact('⚠ No session is posting the done-signal') })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^signaller: this session \(.{8}, fallback\)$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exact('signaller: this session (ession-a, session.id)') })).toBeDefined()
+  expect(leaseIn(kept)?.session).toBe(THIS)
 })
+
+test('A STORE THAT REFUSES posts in no session, even one the owner sees and types in, and is no missing-signaller problem', async ($, on) => {
+  on('store.get', async () => ({ deny: 'EACCES: permission denied' }) as never)
+  on('store.set', async () => ({ deny: 'EACCES: permission denied' }) as never)
+  const terylon = world(on, { store: null })
+  const log = movingTerylon(terylon)
+  await $.session.start(SESSION)
+  await terylon.clock.settle()
+
+  await (await $.ui.mount(BAND)).unmount()
+  await $.prompt.submit({ text: 'how is goal 3 going?', origin: { kind: 'composer' } } as never)
+  log.moved = [storyMoved(18101, 327, 'Events since the last look', 'verified')]
+  for (let tick = 0; tick < 6; tick += 1) {
+    await terylon.clock.advance(30000)
+  }
+
+  expect(eventsCalls(terylon)).toBe(0)
+  expect(terylon.prompts.filter(prompt => prompt.startsWith('Story'))).toEqual([])
+  expect(terylon.toasts).toEqual([])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await moreWith(ui, 'fold-diagnostics')
+  expect(await ui.find({ type: 'Text', text: exact('signaller: none') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exact('⚠ No session is posting the done-signal') })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: exact('⚠ The pane cannot keep its place') })).toBeDefined()
+})
+
+test('TERYLON_PANE_SIGNALS=off: a session the owner sees and types in takes no lease and posts nothing, and is no problem', async ($, on) => {
+  const kept = machine(on, SEEN)
+  const terylon = world(on, { store: null, env: { TERYLON_PANE_SIGNALS: 'off' } })
+  const log = movingTerylon(terylon)
+  await $.session.start(SESSION)
+  await terylon.clock.settle()
+
+  await (await $.ui.mount(BAND)).unmount()
+  await $.prompt.submit({ text: 'how is goal 3 going?', origin: { kind: 'composer' } } as never)
+  log.moved = [storyMoved(18101, 327, 'Events since the last look', 'verified')]
+  for (let tick = 0; tick < 6; tick += 1) {
+    await terylon.clock.advance(30000)
+  }
+
+  expect(leaseIn(kept)).toBeUndefined()
+  expect(eventsCalls(terylon)).toBe(0)
+  expect(terylon.prompts.filter(prompt => prompt.startsWith('Story'))).toEqual([])
+  expect(terylon.toasts).toEqual([])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await moreWith(ui, 'fold-diagnostics')
+  expect(await ui.find({ type: 'Text', text: exact('signaller: none') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exact('⚠ No session is posting the done-signal') })).toBeUndefined()
+})
+
+for (const value of ['on', 'OFF', ' off', '0']) {
+  test(`TERYLON_PANE_SIGNALS ${JSON.stringify(value)} changes nothing: the session takes the free lease and posts`, async ($, on) => {
+    const kept = machine(on, SEEN)
+    const terylon = world(on, { store: null, env: { TERYLON_PANE_SIGNALS: value } })
+    const log = movingTerylon(terylon)
+    await $.session.start(SESSION)
+    await terylon.clock.settle()
+
+    log.moved = [storyMoved(18101, 327, 'Events since the last look', 'verified')]
+    await terylon.clock.advance(30000)
+
+    expect(leaseIn(kept)?.session).toBe(THIS)
+    expect(terylon.prompts.filter(prompt => prompt.startsWith('Story #327'))).toHaveLength(1)
+  })
+}
 
 test('TWO SESSIONS RESTORED TOGETHER, same start and same directory, with no session.id: the one that holds the lease is not taken for this one', async ($, on) => {
   // The engine gives no session.id; another session started at this very moment in this directory holds the lease, named
