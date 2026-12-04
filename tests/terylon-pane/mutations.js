@@ -649,6 +649,42 @@ const MUTATIONS = [
         replace: "current.signaller === 'none'",
     },
     {
+        name: "the route nowhere no longer keeps the sessions from posting",
+        file: "hooks/register.tsx",
+        find: "  if (route === 'nowhere' || (route === 'marked' && (homeRead === null || homeRead.session !== sessionId))) {\n",
+        replace: "  if (route === 'marked' && (homeRead === null || homeRead.session !== sessionId)) {\n",
+    },
+    {
+        name: "only the marked session lets another session post again",
+        file: "hooks/register.tsx",
+        find: "  if (route === 'nowhere' || (route === 'marked' && (homeRead === null || homeRead.session !== sessionId))) {\n",
+        replace: "  if (route === 'nowhere') {\n",
+    },
+    {
+        name: "the owner's route is not kept in the store",
+        file: "hooks/register.tsx",
+        find: "    await keep($, STORE_ROUTE, route)\n",
+        replace: "",
+    },
+    {
+        name: "a closed session stays listed to be marked",
+        file: "hooks/register.tsx",
+        find: "    if (now - entry.seenAt <= LEASE_MILLISECONDS) {\n",
+        replace: "    if (true) {\n",
+    },
+    {
+        name: "marking another open session marks this one",
+        file: "hooks/register.tsx",
+        find: "    const home = { session: id, since: await $.clock.now() }\n",
+        replace: "    const home = { session: sessionId, since: await $.clock.now() }\n",
+    },
+    {
+        name: "a session nobody is at is listed to be marked",
+        file: "hooks/register.tsx",
+        find: "  if (!isUnattended || isSeen || typedAt !== null) {\n    open[sessionId]",
+        replace: "  if (true) {\n    open[sessionId]",
+    },
+    {
         name: "the events path no longer reaches the debug log",
         file: "hooks/register.tsx",
         find: "  note($, `terylon-pane: events: ${line}`)\n",

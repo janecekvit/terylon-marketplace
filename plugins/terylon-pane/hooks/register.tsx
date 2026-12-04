@@ -48,6 +48,7 @@ import type {
   PanePolicyForm,
   PaneRoadStep,
   PaneScreen,
+  PaneSessionItem,
   PaneSnapshot,
   PaneSpecFile,
   PaneSpecPicker,
@@ -199,6 +200,12 @@ const LEASE_MILLISECONDS = 3 * POLL_MS
 // TERYLON'S SESSION, as the owner marked it in the pane: while it holds a live lease no other session takes it, typing
 // or not, and it takes the lease from any other. Kept across restarts; a marked session that closed holds nothing.
 const STORE_HOME = 'home'
+// WHERE TERYLON'S PROMPTS GO, for every session of the machine, as the owner chose it on Health: any open session (the
+// lease's rules), only the marked session, or nowhere. Absent, any.
+const STORE_ROUTE = 'route'
+// THE OPEN SESSIONS, each writing its folder and when it last ticked, so Health can list them and the owner mark one.
+// An entry not written for longer than a lease is a session that closed; it is dropped at the next write.
+const STORE_SESSIONS = 'sessions'
 // ONE CLAIM PER SIGNAL, beside the lease: two sessions that both read a signal write their claims, and only the one
 // whose claim is read back after the signal is read again posts it. Keyed `story:kind:seq`, and `catch-up:<lastSeq>`.
 const STORE_CLAIMS = 'claims'
@@ -386,7 +393,8 @@ let isSeen = false
 let typedAt: number | null = null
 // WHY THIS SESSION POSTS NO DONE-SIGNAL BY RULE, or null: 'off' where TERYLON_PANE_SIGNALS=off turns them off here, 'store'
 // where the store keeps no lease and no mark, so no session can know it is the one. Never the missing-signaller problem.
-let signalsWithheld: 'off' | 'store' | null = null
+// 'route' where the owner sent Terylon's prompts nowhere, or only to a session marked elsewhere.
+let signalsWithheld: 'off' | 'store' | 'route' | null = null
 
 // WHETHER THE MAIN LOOP'S TURN RUNS, from turn.start and turn.complete: a prompt submitted meanwhile waits for its end.
 let isTurnRunning = false
@@ -782,6 +790,8 @@ async function refresh($: EngineInterface): Promise<boolean> {
     sessionIdSource: current.sessionIdSource ?? 'fallback',
     home: current.home ?? 'none',
     homeHolder: current.homeHolder ?? null,
+    route: current.route ?? 'any',
+    sessions: current.sessions ?? [],
     questions: questionItems(lastBriefing),
   }))
   await showHealth($)
@@ -1327,6 +1337,101 @@ async function showHome($: EngineInterface, home: Home | null): Promise<void> {
   await update($, snapshot, (current: PaneSnapshot): PaneSnapshot => (current.home === which && (current.homeHolder ?? null) === holder ? current : { ...EMPTY_SNAPSHOT, ...current, home: which, homeHolder: holder }))
 }
 
+type Route = 'any' | 'marked' | 'nowhere'
+
+function routeValueOf(value: unknown): Route {
+  return value === 'marked' || value === 'nowhere' ? value : 'any'
+}
+
+type SessionSeen = { folder: string; seenAt: number }
+
+// The open sessions a store kept: entries of another shape are dropped, so a store of an earlier version reads as none.
+function sessionsSeenOf(value: unknown): Record<string, SessionSeen> {
+  const seen: Record<string, SessionSeen> = {}
+
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return seen
+  }
+
+  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+    const candidate = entry as Partial<SessionSeen> | null
+
+    if (id !== '' && candidate !== null && typeof candidate === 'object' && typeof candidate.folder === 'string' && typeof candidate.seenAt === 'number') {
+      seen[id] = { folder: candidate.folder, seenAt: candidate.seenAt }
+    }
+  }
+
+  return seen
+}
+
+// A folder's last name, as a session is told apart on Health; the whole path where it has none.
+function folderName(folder: string): string {
+  const parts = folder.split(/[\\/]/).filter(part => part !== '')
+
+  return parts.length === 0 ? folder : parts[parts.length - 1]
+}
+
+// THIS SESSION IS SEEN: it writes its folder and the time into the shared list, drops the sessions that closed, and
+// draws the list, the mark and the route on Health. Best effort: a store that refuses keeps the last list drawn, and
+// says nothing here, since the signaller's own read says it.
+async function seeSession($: EngineInterface, now: number): Promise<void> {
+  const listRead = await storeCall($, () => $.store.get(STORE_SESSIONS))
+  const routeRead = await storeCall($, () => $.store.get(STORE_ROUTE))
+  const home = await homeOf($)
+
+  if ('error' in listRead) {
+    return
+  }
+
+  const open: Record<string, SessionSeen> = {}
+
+  for (const [id, entry] of Object.entries(sessionsSeenOf(listRead.value))) {
+    if (now - entry.seenAt <= LEASE_MILLISECONDS) {
+      open[id] = entry
+    }
+  }
+
+  // A SESSION NOBODY IS AT, claude -p or the SDK, never posts, so it is never offered to be marked.
+  if (!isUnattended || isSeen || typedAt !== null) {
+    open[sessionId] = { folder: sessionFolder, seenAt: now }
+    await storeCall($, () => $.store.set(STORE_SESSIONS, open))
+  }
+
+  const route = 'error' in routeRead ? 'any' : routeValueOf(routeRead.value)
+  const sessions: PaneSessionItem[] = Object.entries(open)
+    .sort(([leftId, left], [rightId, right]) => (leftId === sessionId ? -1 : rightId === sessionId ? 1 : right.seenAt - left.seenAt))
+    .map(([id, entry]) => ({ id, short: shortId(id), folder: folderName(entry.folder), isThis: id === sessionId, isHome: home !== null && home.session === id }))
+
+  await update($, snapshot, (current: PaneSnapshot): PaneSnapshot => (current.route === route && JSON.stringify(current.sessions ?? []) === JSON.stringify(sessions) ? current : { ...EMPTY_SNAPSHOT, ...current, route, sessions }))
+}
+
+// THE OWNER CHOOSES WHERE TERYLON'S PROMPTS GO, for the whole machine; drawn at once, taken at every session's next tick.
+async function chooseRoute($: EngineInterface, route: Route): Promise<void> {
+  if (route === 'any') {
+    await forget($, STORE_ROUTE)
+  } else {
+    await keep($, STORE_ROUTE, route)
+  }
+
+  await update($, snapshot, (current: PaneSnapshot): PaneSnapshot => ({ ...EMPTY_SNAPSHOT, ...current, route }))
+  debug($, `the owner sent Terylon's prompts to ${route === 'any' ? 'any open session' : route === 'marked' ? 'the marked session only' : 'no session'}`)
+}
+
+// THE OWNER MARKS AN OPEN SESSION AS TERYLON'S from Health's list: this one or another, which takes the lease at its
+// next tick.
+async function markSession($: EngineInterface, id: string): Promise<void> {
+  if (id === sessionId) {
+    await markHome($, true)
+  } else {
+    const home = { session: id, since: await $.clock.now() }
+    await keep($, STORE_HOME, home)
+    await showHome($, home)
+    debug($, `the owner marked session ${shortId(id)} as Terylon's`)
+  }
+
+  await update($, snapshot, (current: PaneSnapshot): PaneSnapshot => ({ ...EMPTY_SNAPSHOT, ...current, sessions: (current.sessions ?? []).map(item => ({ ...item, isHome: item.id === id })) }))
+}
+
 // THE OWNER MARKS THIS SESSION AS TERYLON'S, or takes the mark back; a mark naming another session is left to it.
 async function markHome($: EngineInterface, isMarked: boolean): Promise<void> {
   if (isMarked) {
@@ -1390,6 +1495,9 @@ function shortId(id: string): string {
 // an empty or lapsed lease, and the one whose write is read back holds it. The owner's typing, or a band drawn where the
 // holder's never was, moves it; a session nobody is at never takes it, and a lease naming this session is always renewed.
 async function isSignaller($: EngineInterface, now: number): Promise<boolean> {
+  // EVERY SESSION IS LISTED, whether it may post or not, so the owner can mark it from any session's Health.
+  await seeSession($, now)
+
   // SIGNALS TURNED OFF HERE take no lease and post nothing; the session marked as Terylon's, or another, posts them.
   if (signalsWithheld === 'off') {
     await showSignaller($, 'none', null)
@@ -1412,6 +1520,30 @@ async function isSignaller($: EngineInterface, now: number): Promise<boolean> {
   }
 
   if (signalsWithheld === 'store') {
+    signalsWithheld = null
+  }
+
+  // THE OWNER'S ROUTE: nowhere keeps every session from the lease; only the marked session keeps every other from it,
+  // so none posts while the marked one is closed. A route the store does not answer is any.
+  const routeRead = await storeCall($, () => $.store.get(STORE_ROUTE))
+  const route = 'error' in routeRead ? 'any' : routeValueOf(routeRead.value)
+  const homeRead = await homeOf($)
+
+  if (route === 'nowhere' || (route === 'marked' && (homeRead === null || homeRead.session !== sessionId))) {
+    signalsWithheld = 'route'
+    const holder = leaseOf(answered.value)
+    const isHeldElsewhere = holder !== null && holder.session !== sessionId && holder.until > now
+
+    if (isHeldElsewhere) {
+      await showSignaller($, 'another', holder.since, holder.session)
+    } else {
+      await showSignaller($, 'none', null)
+    }
+
+    return false
+  }
+
+  if (signalsWithheld === 'route') {
     signalsWithheld = null
   }
 
@@ -1790,6 +1922,8 @@ function snapshotOf(value: unknown): PaneSnapshot {
     sessionIdSource: kept.sessionIdSource === 'session.id' ? 'session.id' : 'fallback',
     home: kept.home === 'this' || kept.home === 'another' ? kept.home : 'none',
     homeHolder: typeof kept.homeHolder === 'string' ? kept.homeHolder : null,
+    route: routeValueOf(kept.route),
+    sessions: Array.isArray(kept.sessions) ? kept.sessions as PaneSessionItem[] : [],
   }
 }
 
@@ -4161,6 +4295,31 @@ export const register: Register = on => {
                 ? <Button key="home-unmark" label={COPY.homeUnmark} onPress={() => markHome($, false)} />
                 : <Button key="home-mark" label={COPY.homeMark} onPress={() => markHome($, true)} />}
             </Box>,
+            // WHERE TERYLON'S PROMPTS GO, for the whole machine, and the open sessions one of which is marked.
+            <Box key="status-route" flexDirection="column" gap={1}>
+              <Text color="inactive">{COPY.routeLabel}</Text>
+              <Box flexDirection="row" gap={1} flexWrap="wrap">
+                {([['any', COPY.routeAny], ['marked', COPY.routeMarked], ['nowhere', COPY.routeNowhere]] as Array<[Route, string]>).map(([route, label]) => {
+                  const isChosen = (current.route ?? 'any') === route
+
+                  return <Button key={`route-${route}`} label={isChosen ? COPY.selected(label) : label} variant={isChosen ? 'primary' : undefined} dimColor={!isChosen} onPress={() => chooseRoute($, route)} />
+                })}
+              </Box>
+              <Text color="subtle" size="footnote">{COPY.routeNote[current.route ?? 'any']}</Text>
+            </Box>,
+            (current.sessions ?? []).length === 0 ? null : (
+              <Box key="status-sessions" flexDirection="column" gap={1}>
+                <Text color="inactive">{COPY.sessionsLabel}</Text>
+                {(current.sessions ?? []).map(item => (
+                  <Box key={`session-${item.short}`} flexDirection="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap">
+                    <Box flexShrink={1} minWidth={0}><Text>{`${item.folder} · ${item.short}${item.isThis ? ` · ${COPY.sessionThis}` : ''}`}</Text></Box>
+                    {item.isHome
+                      ? <Button key={`session-mark-${item.short}`} label={COPY.selected(COPY.sessionMarked)} variant="primary" onPress={() => undefined} />
+                      : <Button key={`session-mark-${item.short}`} label={COPY.sessionMark} onPress={() => markSession($, item.id)} />}
+                  </Box>
+                ))}
+              </Box>
+            ),
             // THE POLICY AND DIAGNOSTICS, a press away.
             folds('status-folds', [
               isShown('policy') ? foldButton('fold-policy', COPY.policy, shown.includes('fold-policy')) : null,

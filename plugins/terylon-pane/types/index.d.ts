@@ -110,6 +110,16 @@ export type PaneGoalCard = {
   stuck: number
 }
 
+// AN OPEN SESSION as the shared store last heard of it: its id whole and shortened, its folder's name, and whether it is
+// this session or the one marked as Terylon's.
+export interface PaneSessionItem {
+  id: string
+  short: string
+  folder: string
+  isThis: boolean
+  isHome: boolean
+}
+
 export type PaneSnapshot = {
   connection: PaneConnection
   problem: string | null
@@ -149,6 +159,10 @@ export type PaneSnapshot = {
   // snapshot an earlier version kept has neither field.
   home?: 'this' | 'another' | 'none'
   homeHolder?: string | null
+  // WHERE TERYLON'S PROMPTS GO on this machine, as the owner chose it on Health, and the open sessions that may be
+  // marked as Terylon's. Optional: a snapshot an earlier version kept has neither field.
+  route?: 'any' | 'marked' | 'nowhere'
+  sessions?: PaneSessionItem[]
   // TODAY'S COST, KNOWN OR NOT (Terylon S68): on the setup token, or where a story says its cost is not known, only the
   // tokens are said, never a $ figure. The basis is the briefing's costBasis, 'api' or 'setup-token'.
   costKnown?: boolean
