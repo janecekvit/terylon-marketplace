@@ -2,7 +2,7 @@
 
 **Terylon itself, as a plugin** — *Terylon, the agentic OS extension*: the owner's MCP endpoint, `/mcp`, registered as the server `terylon`, one skill per prompt that endpoint serves, and `lead`, the way of working for the chat that leads Terylon. Nothing here holds a rule: merge is the one gate, and the owner makes it in Terylon's console; every other act that decides something is the owner's, and a session takes it only on the owner's word.
 
-Where it stands beside the PC's pane and the phone: [One source of truth, reached from two places](../../docs/architecture/one-source-of-truth-reached-from-two-places.md).
+Where it stands beside the PC and the phone: [One source of truth, reached from two places](../../docs/architecture/one-source-of-truth-reached-from-two-places.md).
 
 ## Audience
 
@@ -23,7 +23,7 @@ The owner of a Terylon, in any Claude Code session that can reach it over the ta
 | `review-plan` | `plan-review` | a plan at the plan gate |
 | `show-story` | `story` | one story in flight |
 
-**`lead` is the plugin's own skill and mirrors no prompt.** It is the way of working for the chat that leads Terylon for its owner, the cockpit: it applies when the session is Terylon's cockpit, when the owner asks Claude to lead or watch Terylon, and when a `terylon-pane` signal arrives in the chat. It says what to read first, which read settles a signal most cheaply, how a story's question is put to the owner, which of return and unblock fits a story blocked for red verdicts, where a lesson is kept and whose the acts are. Beside `briefing`, `story_get`, `memory_propose` and `leader_answer`, it names these tools:
+**`lead` is the plugin's own skill and mirrors no prompt.** It is the way of working for the chat that leads Terylon for its owner, the cockpit: it applies when the session is Terylon's cockpit, and when the owner asks Claude to lead or watch Terylon. It says what to read first, which read settles a question most cheaply, how a story's question is put to the owner, which of return and unblock fits a story blocked for red verdicts, where a lesson is kept and whose the acts are. Beside `briefing`, `story_get`, `memory_propose` and `leader_answer`, it names these tools:
 
 | Tool | Kind | `lead` uses it to |
 |---|---|---|
@@ -35,8 +35,6 @@ The owner of a Terylon, in any Claude Code session that can reach it over the ta
 | `story_order` | write that decides nothing | change the order a story waits in, once the files of the stories that would run together are compared |
 | `story_return` | the owner's act | send a story blocked by a red suite or a red criterion of its own back to its run, with a note naming the fix, as a new attempt |
 | `story_unblock` | the owner's act | put a story blocked only by the platform's reds, or by a file shared with another story, back in the state it left, without waking its run |
-
-**What it does not contain: the pane.** The Desktop pane is the mod `terylon-pane`, a separate plugin, because a mod draws only where a surface can and the skills and tools must work everywhere — an SSH session and a Remote Control session have the plugin alone.
 
 ## Setup
 
@@ -69,7 +67,7 @@ Terylon's `/mcp` sorts what a session can call into three kinds, and only the fi
 | Kind | Tools | Who takes it, and how | What the tool answers |
 |---|---|---|---|
 | **The gate: merge** | none: no tool merges | the owner, in the console: one button merges the commit the story's green verdict was made for | — `briefing` gives each waiting story's console link; a session passes it on, reads the outcome later with `story_get`, and never works around it |
-| **The owner's acts** | `plan_approve`, `plan_rethink`, `story_return`, `story_unblock`, `story_abandon`, `story_stop`, `story_accept`, `leader_pause`, `leader_resume`, `goal_drop`, `memory_confirm`, `memory_drop`, `policy_save` | the owner, in the console, in the pane, or in a session — where Claude calls one only on the owner's word given in the conversation, never to be helpful. Each applies at once, with no confirmation asked | `{accepted, sentence, commandId, subjectId}`; `accepted: null` means the leader has not decided within 10 s — say so, and do not send the write again: `leader_answer` with the `commandId` reads the decision later; a refusal, `{refused, status?, console?}` or `accepted: false`, carries a sentence to relay |
+| **The owner's acts** | `plan_approve`, `plan_rethink`, `story_return`, `story_unblock`, `story_abandon`, `story_stop`, `story_accept`, `leader_pause`, `leader_resume`, `goal_drop`, `memory_confirm`, `memory_drop`, `policy_save` | the owner, in the console or in a session — where Claude calls one only on the owner's word given in the conversation, never to be helpful. Each applies at once, with no confirmation asked | `{accepted, sentence, commandId, subjectId}`; `accepted: null` means the leader has not decided within 10 s — say so, and do not send the write again: `leader_answer` with the `commandId` reads the decision later; a refusal, `{refused, status?, console?}` or `accepted: false`, carries a sentence to relay |
 | **Writes that decide nothing** | `goal_add`, `tasks_add`, `leader_answer`, `memory_propose`, `notice_handle`, `spec_revise` and the like | anyone in the session, as a skill describes | the leader's answer |
 
 **The owner's word may be a standing one.** An owner who hands Claude the lead in the conversation ("decide yourself") has given it for the owner's writes Claude then judges right, each reported in one line so the owner can overrule it. An act that cannot be overruled afterwards, `goal_drop`, `story_abandon` or `memory_drop`, is still put to the owner first, and the merge is never taken. `lead` says how far a handed-over lead reaches.
@@ -100,5 +98,3 @@ Terylon's `/mcp` sorts what a session can call into three kinds, and only the fi
 | `memory_confirm` | `{proposal, text?}` | |
 | `memory_drop` | `{proposal}` | |
 | `policy_save` | only the changed fields | last write wins, with no version and no concurrency check; ranges come from `policy_get.limits` |
-
-On the phone there is no pane, because a mod draws only on its own machine: there the skills do the work, through the same tools.

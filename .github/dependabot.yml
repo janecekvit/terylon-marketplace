@@ -22,8 +22,8 @@ updates:
       prefix: "Build(deps)"
 
   # The Claude Code CI installs with npm ci. A raise is a measurement: the pull request's CI runs
-  # the install stage and the terylon-pane tests on the new version, and CLAUDE.md, under
-  # "Testing", records the version and date once it lands.
+  # the install stage on the new version, and CLAUDE.md, under "Testing", records the version and
+  # date once it lands.
   - package-ecosystem: npm
     directory: /.github/claude-code
     schedule:

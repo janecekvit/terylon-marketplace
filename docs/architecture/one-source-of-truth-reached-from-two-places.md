@@ -1,6 +1,6 @@
 # One source of truth, reached from two places
 
-**Status:** accepted, 2026-10-12, on work item #332 (criterion c10). **Superseded in part on 2026-10-21** by [the pane takes the owner's acts](./the-pane-takes-the-owners-acts.md): the pane now takes the owner's acts on their cards, and only merge stays a link to the console. The one source of truth and the one `/mcp` stand. **Agentic OS on the owner's host holds every fact the owner works with, and is reached the same way from two places: from the PC, in Claude Desktop, with the whole pane, and from terylon-remote, through Remote Control, when the PC is off.** The pane only ever shows what Agentic OS is doing. It holds nothing and decides nothing; a decision is a link to the console.
+**Status:** accepted, 2026-10-12, on work item #332 (criterion c10). **Superseded in part on 2026-10-21** by *the pane takes the owner's acts*, an ADR removed with the pane: the pane took the owner's acts on their cards, and only merge stayed a link to the console. **Superseded in part again on 2026-12-05**: `terylon-pane` was removed from the marketplace, so the PC reaches Agentic OS through `terylon-os` alone, as terylon-remote does. The one source of truth and the one `/mcp` stand. **Agentic OS on the owner's host holds every fact the owner works with, and is reached the same way from two places: from the PC, in Claude Desktop, with the whole pane, and from terylon-remote, through Remote Control, when the PC is off.** The pane only ever shows what Agentic OS is doing. It holds nothing and decides nothing; a decision is a link to the console.
 
 ## Context
 
@@ -41,7 +41,7 @@ The diagram below is copied from #332, rev 28, section *Use case: one source of 
 | The phone | Remote Control on terylon-remote: skills and tools always | nothing |
 
 - **The phone shows no pane.** A mod's hooks run in the session on the machine, and under Remote Control its drawing appears in the terminal on that machine, not in the web or mobile app (Claude Code's mods overview, checked 2026-10-26). On the phone the skills and tools do everything the pane would.
-- A gate is always the person's, confirmed in Terylon's form or in the console: plan approve or rethink, story merge, return, unblock, abandon, stop or accept, leader pause or resume. **Superseded 2026-10-21**: merge is the one gate; the rest are the owner's acts, taken on their cards ([the pane takes the owner's acts](./the-pane-takes-the-owners-acts.md)).
+- A gate is always the person's, confirmed in Terylon's form or in the console: plan approve or rethink, story merge, return, unblock, abandon, stop or accept, leader pause or resume. **Superseded 2026-10-21**: merge is the one gate; the rest are the owner's acts, taken on their cards (*the pane takes the owner's acts*).
 - A surface may write only what decides nothing: a task, a goal, an answer to the leader's question, a proposed memory edit. **Superseded 2026-10-21** by the same record, for the owner's acts.
 
 ## Consequences
@@ -59,7 +59,3 @@ The diagram below is copied from #332, rev 28, section *Use case: one source of 
 | File | Role |
 |---|---|
 | `plugins/terylon-os/.mcp.json` | the `terylon` server — `${TERYLON_URL}/mcp`, the one door every surface uses |
-| `plugins/terylon-pane/hooks/terylon.ts` | `PANE_TOOLS`, `GATE_TOOLS` — what the pane may call, and the gates it refuses by name |
-| `plugins/terylon-pane/hooks/register.tsx` | `refresh`, the `AbovePrompt` and `Pane` renders — the band and the pane drawn from the last answer |
-| `plugins/terylon-pane/types/index.d.ts` | `PaneSnapshot` — everything the pane holds, a copy of what `/mcp` answered |
-| `tests/terylon-pane/mutations.js` | the mutations that plant a gate in `PANE_TOOLS` and in the allow rules |

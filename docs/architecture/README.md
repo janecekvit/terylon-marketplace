@@ -12,7 +12,7 @@ The structure of the marketplace, drawn as Mermaid flowcharts with the ELK layou
 |---|---|---|
 | The plugins | every plugin and the dependencies its manifest declares, and the two keys a consumer enables | [the root `README.md`, under *Architecture*](../../README.md#architecture) — the one copy, read where a consumer lands |
 | [The forge port](#the-forge-port) | the forge port: its operation catalog, `resolve-forge`, and the two adapters that implement it | here |
-| [terylon-os and the pane](#terylon-os-and-the-pane) | a session reaching Terylon's Agentic OS through `terylon-os`, the `terylon-pane` mod and the owner's acts it takes, and merge, the one gate, which stays in the console | here |
+| [terylon-os](#terylon-os) | a session reaching Terylon's Agentic OS through `terylon-os`, and merge, the one gate, which stays in the console | here |
 
 ### The forge port
 
@@ -102,16 +102,16 @@ authenticated by gh auth login`"]:::external
     linkStyle default stroke:#8B949E
 ```
 
-### terylon-os and the pane
+### terylon-os
 
 ```mermaid
 flowchart TD
 %%{init: {"layout": "elk", "flowchart": {"padding": 16}}}%%
-%% terylon-os and its mod terylon-pane: how a session reaches Terylon's Agentic OS, the owner's
-%% acts the pane takes on their cards, and why merge, the one gate, stays in the console.
+%% terylon-os: how a session reaches Terylon's Agentic OS, and why merge, the one gate, stays in
+%% the console.
 %% The source of truth is this block: edit it here; nothing is generated from it.
 %% Why every surface goes through the one /mcp: one-source-of-truth-reached-from-two-places.md.
-    %% One colour per kind, the palette of .claude/rules/markdown.md: Terylon's own plugins (purple),
+    %% One colour per kind, the palette of .claude/rules/markdown.md: Terylon's own plugin (purple),
     %% Agentic OS (blue), the gate (red), the phone (grey); the owner takes the theme's.
     %% No theme is set, so GitHub draws the block in its light or dark theme.
     classDef terylon fill:#7E22CE,stroke:#6B21A8,color:#FFFFFF
@@ -128,23 +128,10 @@ briefing, hand-over, merge-gate,
 add-goal, review-plan, show-story;
 and lead, the plugin's own`"]:::terylon
         end
-
-        subgraph pane ["terylon-pane mod: shows, asks, answers, posts, takes the owner's acts; never merges"]
-            allowList["`PANE_TOOLS: reads, five writes that decide nothing,
-the owner's thirteen acts; never story_merge`"]:::terylon
-            band["`the band above the prompt
-what calls for the owner`"]:::terylon
-            statusLine["`the status line
-the health of Agentic OS, its worst problem`"]:::terylon
-            tabs["`one pane: the overview, and More
-Notices, Memory, Health from its head
-opened only by the band or a command;
-each act on a press, never on a draw`"]:::terylon
-        end
     end
 
     phone["`The phone, through Remote Control
-terylon-os on an always-on box; no mod`"]:::external
+terylon-os on an always-on box`"]:::external
 
     subgraph terylon ["Terylon's Agentic OS: the only source of truth"]
         mcp["`/mcp
@@ -158,14 +145,9 @@ merge, the owner's, on the green commit`"]:::gate
     %% No class: the theme colours the owner, so it stays readable in light and dark mode alike.
     person(["the owner"])
 
-    pane -.->|"dependencies: terylon-os"| os
+    skills --> server
     server -->|"over the tailnet"| mcp
-    allowList -->|"`every 30 s: briefing, work_in_flight,
-stories_list, events_since`"| server
-    allowList --> band
-    allowList --> statusLine
-    allowList --> tabs
-    tabs -.->|"merge is a link, never a button"| console
+    skills -.->|"merge is a link, never a tool"| console
     phone -->|"the same /mcp"| mcp
     mcp --> leader
     person -->|"confirms every merge"| console
@@ -173,14 +155,9 @@ stories_list, events_since`"| server
     %% The session is the large area, so its fill is the fainter 14.
     style session fill:#8B949E14,stroke:#8B949E,color:#717B87,stroke-dasharray:3 3
     style os fill:#7E22CE1A,stroke:#7E22CE,color:#9C4CE2,stroke-dasharray:3 3
-    style pane fill:#7E22CE1A,stroke:#7E22CE,color:#9C4CE2,stroke-dasharray:3 3
     style terylon fill:#2563EB1A,stroke:#2563EB,color:#3770ED,stroke-dasharray:3 3
     linkStyle default stroke:#8B949E
 ```
-
-## Boards
-
-[`terylon-cockpit/`](terylon-cockpit/README.md) holds how the pane looks: one board per screen, and its test mode.
 
 ## Articles
 
@@ -189,8 +166,7 @@ stories_list, events_since`"| server
 | [port-and-adapter-split](./port-and-adapter-split.md) | why `terylon-devops` broke into a port and two adapters, and why the port declares no adapter |
 | [spend-measured-on-output-tokens](./spend-measured-on-output-tokens.md) | why a run's cost is measured from its own transcripts, weighted, rather than from the harness's figures |
 | [superpowers-left-the-dependency-set](./superpowers-left-the-dependency-set.md) | why a dependency on a foreign marketplace was removed, and what replaced its six skills |
-| [one-source-of-truth-reached-from-two-places](./one-source-of-truth-reached-from-two-places.md) | why Agentic OS on the owner's host is the only source of truth, reached through one `/mcp` from the PC's pane and from the phone through Remote Control, and why the pane holds nothing; superseded in part by the next row |
-| [the-pane-takes-the-owners-acts](./the-pane-takes-the-owners-acts.md) | why the pane approves, returns, unblocks, pauses and the rest on their subject's cards since Terylon PR 228, and why merge, the one gate, stays in the console |
+| [one-source-of-truth-reached-from-two-places](./one-source-of-truth-reached-from-two-places.md) | why Agentic OS on the owner's host is the only source of truth, reached through one `/mcp` from the PC and from the phone through Remote Control; the pane it describes was removed |
 | [diagrams-are-mermaid-blocks](./diagrams-are-mermaid-blocks.md) | why a diagram is a Mermaid block that opens with its keyword and asks for ELK by an init directive, and what D2 and front matter cost before it |
 | [every-rule-has-one-owner](./every-rule-has-one-owner.md) | why a rule is stated once and pointed at everywhere else, what the first sweep found, and why nothing but review enforces it yet |
 

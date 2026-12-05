@@ -1,6 +1,6 @@
 # Migrating from the plugins that no longer exist
 
-Two plugins were removed and their contents redistributed, and one skill moved between plugins. If a repository still enables `terylon-devops@terylon` or `terylon-metrics@terylon`, this is what to change and what changes underneath. The Azure DevOps server under `terylon-ado` changed as well (#332), and has a section of its own below.
+Two plugins were removed and their contents redistributed, a third was removed outright, and one skill moved between plugins. If a repository still enables `terylon-devops@terylon`, `terylon-metrics@terylon` or `terylon-pane@terylon`, this is what to change and what changes underneath. The Azure DevOps server under `terylon-ado` changed as well (#332), and has a section of its own below.
 
 ## The three moves at a glance
 
@@ -40,6 +40,16 @@ The plugin was split because it mixed two kinds of thing: transports, which are 
 **Nothing else changes.** Skills are addressed by name, so anything that loaded `measure-token-spend` keeps working. `terylon-core` is the root — no dependencies, no git, no forge, no MCP server — and every other plugin sits on it. It is still worth enabling alone, for the measurement.
 
 `terylon-dev` also no longer requires the `claude-plugins-official` marketplace: [`architecture/superpowers-left-the-dependency-set.md`](../architecture/superpowers-left-the-dependency-set.md).
+
+## `terylon-pane` was removed
+
+The Desktop pane, its band, its status line and `/terylon-cockpit` are gone, with nothing in their place. `terylon-os`, the `/mcp` server and its skills, stays and works as before.
+
+| What you had | What to do |
+|---|---|
+| `"terylon-pane@terylon": true` in `enabledPlugins`, or the plugin installed with `/plugin install` | remove the key, or run `/plugin uninstall terylon-pane@terylon`; keep `"terylon-os@terylon": true` if you use Terylon's tools and skills |
+| `TERYLON_PANE_TEST_MODE`, `TERYLON_PANE_SIGNALS`, `TERYLON_PANE_PROOFS` or `TERYLON_PANE_STATUS` in your `env` | remove them; nothing reads them |
+| the pane's allow rules, `mcp__plugin_terylon-os_terylon__<tool>`, in your `permissions.allow` | keep them or remove them: without the pane they only let Claude call those tools without asking |
 
 ## `write-plan` and `run-build-loop` moved to `terylon-dev`
 

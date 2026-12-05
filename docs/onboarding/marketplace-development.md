@@ -117,7 +117,7 @@ The version check's base is set in `.github/workflows/versions.yml`, and run loc
 |---|---|---|
 | `git show <ref>:<path>` in Git Bash says the path does not exist, or names a Windows path | MSYS rewrites any argument that looks like a POSIX path, the `:<path>` half included | prefix the command: `MSYS_NO_PATHCONV=1 git show <ref>:<path>` |
 | `node --test tests/forge-port/` fails before any test runs | given a directory, `node --test` tries to run it as a module | pass the files, or a quoted glob: `node --test "tests/**/*.test.js"` |
-| dozens of unit tests fail locally while CI is green on the same commit | two prerequisites CI has and a fresh Windows machine lacks: `jq` on `PATH`, which the forge-port suite's GitHub recipes pipe through; and a `claude` CLI recent enough to have `claude plugin test`, which the `terylon-pane` mutation suite runs — an older `claude` on `PATH` fails it rather than skipping | install `jq`, and update `claude` or take the old one off `PATH`, then run the suites again |
+| dozens of unit tests fail locally while CI is green on the same commit | a prerequisite CI has and a fresh Windows machine lacks: `jq` on `PATH`, which the forge-port suite's GitHub recipes pipe through | install `jq`, then run the suites again |
 
 All three were found running `node --test "**/*.test.js"` on a Windows workstation before a push.
 

@@ -1,1 +1,0 @@
-export default {"stories":11,"opened":0,"merged":0,"acceptanceRate":null,"reworkPerStory":0,"approvalToMergeSeconds":null,"accepted":1,"approvalToAcceptSeconds":15,"costPerStoryUsd":null,"costKnown":false,"costNote":"cost not known on the setup token","tokensPerStory":22367,"rows":[],"since":"2026-10-03T05:31:40.738451+00:00"}

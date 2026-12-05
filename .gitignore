@@ -18,11 +18,6 @@ Thumbs.db
 .vscode/
 *.user
 
-# The engine lays its own declarations beside a mod it loads from a watched folder; written again
-# each load, never committed.
-plugins/*/.claude-plugin/types/
-plugins/*/tsconfig.json
-
 # Test coverage, written by node --test --experimental-test-coverage; Codecov holds the report
 lcov.info
 coverage/

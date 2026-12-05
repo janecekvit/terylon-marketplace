@@ -10,7 +10,7 @@ The root [`README.md`](../../README.md) is the front door and stays short on pur
 |---|---|
 | [consumer-setup](./consumer-setup.md) | someone wiring a product repository into the marketplace — the settings, the forge configuration, and authentication |
 | [marketplace-development](./marketplace-development.md) | someone changing the marketplace itself and wanting to test a branch before merging it |
-| [migrating](./migrating.md) | a repository still enabling `terylon-devops` or `terylon-metrics`, or expecting `write-plan` in `terylon-core` |
+| [migrating](./migrating.md) | a repository still enabling `terylon-devops`, `terylon-metrics` or `terylon-pane`, or expecting `write-plan` in `terylon-core` |
 
 ## The order to read them in
 

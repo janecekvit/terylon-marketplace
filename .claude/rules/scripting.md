@@ -13,7 +13,7 @@ paths:
 
 # Scripting conventions
 
-Applies to every script in this repo — hooks in `.claude/hooks/`, the tests and tooling under `tests/`, the scripts a skill ships in its `scripts/`, the `terylon-pane` mod's TypeScript, and ad-hoc commands run in a session. The formatting rules below are language-agnostic: they read the same in JavaScript, TypeScript, PowerShell, or bash, and that is the point. What a comment may say is `comments.md`'s.
+Applies to every script in this repo — hooks in `.claude/hooks/`, the tests and tooling under `tests/`, the scripts a skill ships in its `scripts/`, and ad-hoc commands run in a session. The formatting rules below are language-agnostic: they read the same in JavaScript, TypeScript, PowerShell, or bash, and that is the point. What a comment may say is `comments.md`'s.
 
 ## Choosing a language
 
