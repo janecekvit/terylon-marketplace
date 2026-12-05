@@ -26,7 +26,6 @@ body:
         - label: terylon-dev
         - label: terylon-test
         - label: terylon-os
-        - label: terylon-pane
         - label: none - the repository itself (docs, tests, CI)
   - type: textarea
     id: criteria

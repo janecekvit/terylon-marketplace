@@ -26,8 +26,8 @@ const OWN_SKILLS = ["lead"];
 // Every skill the plugin ships.
 const ALL_SKILLS = [...Object.values(PROMPT_TO_SKILL), ...OWN_SKILLS];
 
-// The copy of Terylon's tool table the pane's tests keep: what /mcp serves, and what its simplification removes.
-const TOOL_TABLE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "terylon-pane", "mcp-tool-table.json"), "utf8"));
+// The copy of Terylon's tool table: what /mcp serves, and what its simplification removes.
+const TOOL_TABLE = JSON.parse(fs.readFileSync(path.join(__dirname, "mcp-tool-table.json"), "utf8"));
 
 // A tool as a text names it: a backticked snake_case word, or `briefing`, the one tool of a single word.
 const NAMED_TOOL = /`([a-z]+(?:_[a-z]+)+|briefing)`/g;
@@ -151,7 +151,6 @@ test("lead is the plugin's own: it mirrors no prompt, carries its siblings' fron
     assert.match(text, /it mirrors no MCP prompt/);
     assert.match(description, /Terylon's cockpit/, "the description names the cockpit session");
     assert.match(description, /lead or watch Terylon/, "the description names the owner asking Claude to lead or watch");
-    assert.match(description, /`terylon-pane` signal/, "the description names a signal from the pane");
 });
 
 test("every tool lead names is one Terylon's /mcp serves, and the plugin's README documents it", () =>

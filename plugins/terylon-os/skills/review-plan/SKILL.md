@@ -14,7 +14,7 @@ allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
 
 ## What binds it
 
-- **Approving and rethinking are the owner's acts, called only on the owner's word** — never to be helpful, never on a recommendation the owner has not taken up. They apply at once, with no confirmation asked; the owner may as well take them in the pane or the console. The plan gate is where a plan waits for that word, not a gate the owner confirms.
+- **Approving and rethinking are the owner's acts, called only on the owner's word** — never to be helpful, never on a recommendation the owner has not taken up. They apply at once, with no confirmation asked; the owner may as well take them in the console. The plan gate is where a plan waits for that word, not a gate the owner confirms.
 - **Send exactly these shapes**; Terylon validates no schema:
 
   | Act | Arguments | Note |
