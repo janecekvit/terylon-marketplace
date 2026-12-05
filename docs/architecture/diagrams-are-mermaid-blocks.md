@@ -62,5 +62,5 @@ Measured 2026-10-28 with `@mermaid-js/mermaid-cli@11.4.2` and the pre-installed 
 | `.claude/rules/markdown.md` | *Mermaid with ELK for structure* — the opening, the adaptive style, the palette, the render check |
 | `tests/architecture-diagrams/architecture-diagrams.test.js` | `ELK_OPENING`, `FRONT_MATTER` — the opening every flowchart is held to |
 | `README.md` | *How a story travels* and *Architecture* — the plugin graph, the one copy |
-| `docs/architecture/README.md` | *The forge port*, *terylon-os and the pane* |
+| `docs/architecture/README.md` | *The forge port*, *terylon-os* |
 | `docs/flows/forge-resolution.md` | the resolution flowchart |

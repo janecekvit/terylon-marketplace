@@ -1,6 +1,6 @@
 ---
 name: lead
-description: "Use when the session is Terylon's cockpit, when the owner asks Claude to lead or watch Terylon for them — \"lead the goal\", \"keep an eye on Terylon\", \"decide yourself\" — or when a `terylon-pane` signal arrives in the chat. The way of working for the chat that leads Terylon for its owner: what to read first, the cheapest read that settles a signal, one choice per decision, where a lesson is kept, and whose the acts are."
+description: "Use when the session is Terylon's cockpit, or when the owner asks Claude to lead or watch Terylon for them — \"lead the goal\", \"keep an eye on Terylon\", \"decide yourself\". The way of working for the chat that leads Terylon for its owner: what to read first, the cheapest read that settles a question, one choice per decision, where a lesson is kept, and whose the acts are."
 allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
 ---
 
@@ -11,7 +11,7 @@ allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
 | When | Step |
 |---|---|
 | the session starts, before the first answer | 1 |
-| a signal arrives, or the owner asks how something stands | 2 |
+| the owner asks how something stands | 2 |
 | a call fails, or something is refused | 3 |
 | a story asks a question | 4, 5 |
 | the owner states a rule, or something cost time | 6 |
@@ -24,7 +24,7 @@ allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
 
 1. **Start from what Terylon already knows.** Before the first answer, call `briefing`, then `memory_list_recent` for the owner's entries and for each project with work in flight. What the owner already told Terylon is not asked again, and a rule found there binds this chat too.
 
-2. **Answer a signal with the cheapest read that settles it.**
+2. **Answer with the cheapest read that settles it.**
 
    | To know | Read |
    |---|---|
@@ -32,7 +32,7 @@ allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
    | the stories of one state: each one's `blockedReason`, its order (`after`) and the spans it was blocked for | `stories_list` with a state and `whole: true`, following `next` as `cursor` while `more` is true |
    | one story in detail | `story_get`, only when the two above do not settle it |
 
-   A signal that names its reason needs no read to say why. **When a tool result is too large and is saved to a file, read named fields out of it with a script, never the whole file**: the state, `blockedReason`, the last verdict's checks by name and result, the overrun, `pullRequest`, the steps it kept.
+   **When a tool result is too large and is saved to a file, read named fields out of it with a script, never the whole file**: the state, `blockedReason`, the last verdict's checks by name and result, the overrun, `pullRequest`, the steps it kept.
 
 3. **Search before working around.** Before working around any failure or refusal, call `knowledge_search` with the words of the error, and say which note applied, or that none did. A refusal by Terylon itself is never worked around: relay its sentence.
 
@@ -47,7 +47,7 @@ allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
    | a rule the owner states | `memory_propose` |
    | a lesson or a gotcha | `knowledge_propose` |
    | friction the platform caused | a defect on the project's work items |
-   | a defect of a skill or of the pane | an issue in the marketplace's repository, `janecekvit/terylon-marketplace` |
+   | a defect of a skill | an issue in the marketplace's repository, `janecekvit/terylon-marketplace` |
 
    Both proposals wait for the owner's confirmation in the console; no tool confirms.
 

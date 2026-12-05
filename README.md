@@ -10,7 +10,7 @@
 
 **A [Claude Code](https://code.claude.com/docs) plugin marketplace that gives Claude the roles of a small development team.** Those roles are a product owner who writes the stories, a developer pipeline that builds them test-first under review, a reviewer for pull requests, and a tester who checks what a pull request claims. It works on **Azure DevOps or GitHub**, in your own repositories. Apache-2.0 licensed.
 
-It also carries **Terylon**, the agentic OS extension: an MCP endpoint and a Claude Desktop pane for the owner of a Terylon, who hands whole goals to an autonomous leader and keeps every decision.
+It also carries **Terylon**, the agentic OS extension: an MCP endpoint and its skills for the owner of a Terylon, who hands whole goals to an autonomous leader and keeps every decision.
 
 ```
   you, in Claude Code
@@ -23,7 +23,7 @@ It also carries **Terylon**, the agentic OS extension: an MCP endpoint and a Cla
      │                                          │
      │                     terylon-ado or terylon-github: the same work on either forge
      │
-     └─ Terylon Cockpit and /mcp ────────▶ terylon-os, terylon-pane   goals handed to Terylon's leader
+     └─ "hand Terylon a goal" ───────────▶ terylon-os        goals handed to Terylon's leader
 ```
 
 ## What you get
@@ -36,11 +36,11 @@ It also carries **Terylon**, the agentic OS extension: an MCP endpoint and a Cla
 | open a pull request with a description, or review someone else's | `terylon-forge` (with any role) | `create-pr`, `write-pr-description`, `review-pr <URL>`, `address-pr-comments` |
 | know whether a pull request's test plan and its item's acceptance criteria hold | `terylon-test` | "verify the test plan on \<PR URL\>", `test` |
 | see what a run cost, per agent | `terylon-core` (with every role) | `measure-token-spend` |
-| hand whole goals to your Terylon and keep the decisions | `terylon-os`, `terylon-pane` | the pane in Claude Desktop; `briefing`, `add-goal`, `merge-gate` |
+| hand whole goals to your Terylon and keep the decisions | `terylon-os` | `briefing`, `add-goal`, `merge-gate` |
 
 You enable **two** plugins for a repository: the **role** you work in, and the **adapter** for where it is hosted (`terylon-ado` or `terylon-github`). Everything else arrives as a dependency.
 
-**You keep the decisions.** A skill that writes to your forge shows you what it will write and waits for your go-ahead, unless you pass `--auto`; `--dry-run` writes nothing. The development pipeline stops at its gates on the main thread, where only you can answer. Terylon Cockpit never merges: a merge is a link to Terylon's console, made there by you on the commit with the green verdict. Every other decision, a plan approved, a story returned or a pause, is one you take on its card in the pane, and only when you press it.
+**You keep the decisions.** A skill that writes to your forge shows you what it will write and waits for your go-ahead, unless you pass `--auto`; `--dry-run` writes nothing. The development pipeline stops at its gates on the main thread, where only you can answer. `terylon-os` never merges: a merge is a link to Terylon's console, made there by you on the commit with the green verdict. Every other decision, a plan approved, a story returned or a pause, is one Claude takes only on your word.
 
 ## How a story travels
 
@@ -134,8 +134,6 @@ a test plan and acceptance criteria`"]:::role
         os["`terylon-os
 Terylon's /mcp server + one skill per prompt
 no dependencies`"]:::terylon
-        pane["`terylon-pane
-a mod: the band, the status line, the pane`"]:::terylon
     end
 
     consumer[/"`A consumer repository enables two keys:
@@ -152,7 +150,6 @@ Everything else arrives as a dependency.`"/]:::note
     dev -.->|"also direct: leader dispatches code-reviewer"| git
     dev -.->|"also direct: measure-token-spend"| core
     test -.->|"also direct: measure-token-spend"| core
-    pane --> os
 
     consumer -.->|"enables one"| roles
     consumer -.->|"enables one"| adapters
@@ -178,7 +175,6 @@ The plugin graph is drawn here and only here, from every `plugin.json#dependenci
 | `terylon-dev` | developers | `develop`, `brainstorm`, `write-plan`, `run-build-loop`, `background-run` | `leader`, `planner`, `developer`, `debugger`, `refactorer`, `security-reviewer`, `performance-reviewer`, `architecture-reviewer`, `edge-case-reviewer` |
 | `terylon-test` | anyone holding a checklist that decides something | `test`, `verify-test-plan`, `run-build-and-tests`, `run-ui-flows` | `tester` |
 | `terylon-os` | the owner of a Terylon, in any session: terminal, Desktop, SSH, Remote Control | `briefing`, `add-goal`, `review-plan`, `show-story`, `merge-gate`, `hand-over`, `lead` | — |
-| `terylon-pane` | the owner of a Terylon, in Claude Desktop | — (a mod, Terylon Cockpit: `/terylon-cockpit`) | — |
 
 **`terylon-forge` is a port and ships no adapter, on purpose.** Declaring one would install an Azure DevOps MCP server in every GitHub repository. That is why you enable two keys, and why the adapters are siblings of the role plugins rather than layers under them. The reasoning is in [`docs/architecture/port-and-adapter-split.md`](./docs/architecture/port-and-adapter-split.md).
 
@@ -229,26 +225,25 @@ Everything else resolves at runtime: the forge from a pasted URL, then `TERYLON_
 
 ## Terylon, the agentic OS extension
 
-Terylon runs on your own machine and holds your goals. Its leader breaks each goal into a plan of stories, runs each story in a session of its own, and verifies it in its own pull-request environment. It merges only when you say so. These two plugins connect Claude Code to it; they need a Terylon of your own to talk to, reached over your tailnet.
+Terylon runs on your own machine and holds your goals. Its leader breaks each goal into a plan of stories, runs each story in a session of its own, and verifies it in its own pull-request environment. It merges only when you say so. `terylon-os` connects Claude Code to it; it needs a Terylon of your own to talk to, reached over your tailnet.
 
 | Plugin | Gives you |
 |---|---|
 | `terylon-os` | Terylon's `/mcp` server in any Claude Code session, with one skill per prompt it serves: the morning briefing, adding a goal, reviewing a plan, a story's state, the merge gate, a hand-over; and `lead`, the way of working for a chat that leads Terylon for you. Set `TERYLON_URL`; there is no default address and no token |
-| `terylon-pane` | *Terylon Cockpit*, opened by `/terylon-cockpit`: in Claude Desktop, three things: a band above the prompt saying what waits for you; a status line with the machine's health and today's cost, on the setup token its tokens and *cost not known on the setup token*; and a pane with five tabs (*Waiting*, *Goals*, *Notices*, *Memory*, *Health*), every subject by its ref. The pane answers the leader's questions, adds tasks and goals, follows a running story's stage, agent and tokens, and marks notices handled. It takes your acts on their cards (approve a plan, return, unblock, stop or accept a story, pause the leader, drop a goal, confirm a memory proposal, save the policy) and never merges |
 
-Agentic OS is the only source of truth, and the PC's pane and the phone through Remote Control both reach it through the same `/mcp`. See [one source of truth, reached from two places](./docs/architecture/one-source-of-truth-reached-from-two-places.md), and the READMEs of [`terylon-os`](./plugins/terylon-os/README.md) and [`terylon-pane`](./plugins/terylon-pane/README.md) for setup.
+Agentic OS is the only source of truth, and every session reaches it through the same `/mcp`. See [one source of truth, reached from two places](./docs/architecture/one-source-of-truth-reached-from-two-places.md), and the README of [`terylon-os`](./plugins/terylon-os/README.md) for setup.
 
 ## Where to go next
 
 | Question | Read |
 |---|---|
 | How do I wire up a repository, in full? | [`docs/onboarding/consumer-setup.md`](./docs/onboarding/consumer-setup.md) |
-| I enable `terylon-devops` or `terylon-metrics` — what changed? | [`docs/onboarding/migrating.md`](./docs/onboarding/migrating.md) |
+| I enable `terylon-devops`, `terylon-metrics` or `terylon-pane` — what changed? | [`docs/onboarding/migrating.md`](./docs/onboarding/migrating.md) |
 | I want to change the marketplace and test a branch | [`docs/onboarding/marketplace-development.md`](./docs/onboarding/marketplace-development.md) |
 | I merged a change and the consumer still runs the old one | [`docs/runbooks/consumer-did-not-get-the-update.md`](./docs/runbooks/consumer-did-not-get-the-update.md) |
 | The Azure DevOps tools error, or name an organisation I did not choose | [`docs/runbooks/ado-mcp-authorization-error.md`](./docs/runbooks/ado-mcp-authorization-error.md) |
 | How does any of this actually work, and why? | [`docs/`](./docs/README.md) — the engineering knowledge base |
-| I am writing a plugin or a mod | [`plugins/CLAUDE.md`](./plugins/CLAUDE.md) — directory conventions, versioning, the engine/transport pattern, mods |
+| I am writing a plugin | [`plugins/CLAUDE.md`](./plugins/CLAUDE.md) — directory conventions, versioning, the engine/transport pattern |
 
 ## Versioning
 
@@ -286,14 +281,10 @@ The marketplace is built with itself: its stories, builds, reviews and test-plan
 
 | Job | Runs | Needs |
 |---|---|---|
-| Unit suites | `node --test "**/*.test.js"`: every skill held to the Agent Skills specification, the forge-port contract and fixture tests, the harness's ref checks, the hook and measurement scripts, Terylon Cockpit's command, glossary and version checks, and the tests of the pane's plan and shards. The pane's mutation and zone suites skip in this job, which installs no `claude` CLI, and run in the pane's own jobs instead | nothing |
+| Unit suites | `node --test "**/*.test.js"`: every skill held to the Agent Skills specification, the forge-port contract and fixture tests, the harness's ref checks, the hook and measurement scripts | nothing |
 | End-to-end install stage | `node tests/e2e/run.js --stages install`: installs the marketplace from the commit under test as a consumer does, and checks every plugin, skill, agent, hook and MCP server loads | nothing: no login, no token, no model call |
-| terylon-pane plan | `tests/terylon-pane/needs-pane-suites.js` over the paths the pull request changes: whether the two suites below run. They do when it changes the mod, its tests, the pinned Claude Code or `ci.yml`, and always on a push to `main` | nothing |
-| terylon-pane mutations (shard 1/8 to 8/8) | `node --test tests/terylon-pane/mutations.test.js` with `MUTATION_SHARD` set: each planted mutation turning the mod's tests red, an eighth of them per runner, in parallel | the plan said run |
-| terylon-pane zones | `node --test tests/terylon-pane/zones.test.js`: the mod's tests green with a time zone planted (the runner is UTC) | the plan said run |
-| terylon-pane mod (validate, test, mutations) | `claude plugin validate` and `claude plugin test` on `plugins/terylon-pane`: the mod's own tests against the engine; then the verdict over the plan, the shards and the zones: red if any failed or was cancelled, green when they passed or were skipped. The check `main` requires, on every pull request | nothing: no login, no session, every service stubbed |
 
-The two jobs that need `claude` install the same pinned Claude Code, from the lockfile in [`.github/claude-code/`](./.github/claude-code/package.json) with `npm ci`, every package checked against its integrity hash; Dependabot proposes a newer one 14 days after its release.
+The install stage installs a pinned Claude Code, from the lockfile in [`.github/claude-code/`](./.github/claude-code/package.json) with `npm ci`, every package checked against its integrity hash; Dependabot proposes a newer one 14 days after its release.
 
 The unit suites run with Node's built-in coverage, and the job uploads the lcov report to [Codecov](https://codecov.io/gh/janecekvit/terylon-marketplace) without a stored token (OIDC); coverage is informational there, as set in [`codecov.yml`](./codecov.yml), and never fails a check.
 

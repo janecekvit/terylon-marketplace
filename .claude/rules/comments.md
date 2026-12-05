@@ -12,7 +12,7 @@ paths:
 
 # Code comments
 
-Applies to every comment in code: the Node.js scripts, hooks and tests, the pane's TypeScript, the workflows' YAML and any shell script. Layout and naming are `scripting.md`'s; this file owns what a comment may say.
+Applies to every comment in code: the Node.js scripts, hooks and tests, the workflows' YAML and any shell script. Layout and naming are `scripting.md`'s; this file owns what a comment may say.
 
 | Comment | Rule |
 |---|---|

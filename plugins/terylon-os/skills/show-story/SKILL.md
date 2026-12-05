@@ -14,7 +14,7 @@ allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
 
 ## What binds it
 
-- **Offer; act only on the owner's word.** Unblocking, stopping, returning, abandoning and accepting are acts the owner takes — here, in the pane or in the console. Call one only on the owner's word, never to be helpful: it applies at once, with no confirmation asked. `story_accept` is offered too, for a story kept in Terylon's own list.
+- **Offer; act only on the owner's word.** Unblocking, stopping, returning, abandoning and accepting are acts the owner takes — here or in the console. Call one only on the owner's word, never to be helpful: it applies at once, with no confirmation asked. `story_accept` is offered too, for a story kept in Terylon's own list.
 - **Send exactly these shapes**; Terylon validates no schema:
 
   | Act | Arguments | Only when |
@@ -27,4 +27,3 @@ allowed-tools: mcp__plugin_terylon-os_terylon__* mcp__terylon__*
 
 - **The answer is `{accepted, sentence, commandId, subjectId}`.** `accepted: null` means the leader has not decided within 10 s: say so, and do not send the write again; `leader_answer` with the `commandId` reads the decision later. A refusal, `{refused, status?, console?}` or `accepted: false`, carries a sentence: relay it.
 - **Merge is the one gate**, and it is not taken here: `merge-gate` walks a verified story's evidence, and the owner merges with one button in the console, on the commit its green verdict was made for.
-- **This is what the pane's "Shrň mi to v session" asks for**: the `terylon-pane` mod posts the request into the session, and this skill answers it.
