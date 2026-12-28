@@ -35,8 +35,8 @@ leader
 │   └── debugger              │ on a failing test
 │       └── fix ──▶ developer │
 ├── security-reviewer      ┐  │
-├── performance-reviewer   │  │ after green, in parallel, read-only
-├── architecture-reviewer  │  │
+├── performance-reviewer   │  │ after green, in parallel, read-only —
+├── architecture-reviewer  │  │ only those the task's diff touches
 ├── edge-case-reviewer     ┘  │
 │   ├── code defect ──▶ developer  (the common case)
 │   └── DESIGN defect ────────┘    re-plan; if the design changed, Gate 1 again
@@ -47,7 +47,7 @@ leader
         └── findings ──▶ developer, then review again (max 3 rounds)
 ```
 
-The four lenses are mutually independent — **issue all four `Agent` calls in a single assistant message**, not one message each. Everything else is ordered.
+The lenses are mutually independent — **issue the `Agent` calls of all that run in a single assistant message**, not one message each. Everything else is ordered.
 
 **The loop runs in two directions.** Horizontally, a finding becomes another developer task and the work continues inside the approved design; that is the common path, and it is bounded: five fix rounds on a task, three rounds of whole-branch review. Vertically, a finding says the design itself is wrong, and the only honest answer is to re-plan — which may mean going back through Gate 1, because the plan the user approved is no longer the plan.
 
@@ -111,11 +111,18 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
 
    Fixing a failing test is what the implementer exists to do, so it does not report `BLOCKED` over one, and a trigger waiting for that would never fire. A debugger instance costs a small fraction of the implementer it relieves, and it starts from a clean context on a problem the implementer has already failed at twice.
 4. **When the developer returns `NEEDS_CONTEXT`** — first pass the **grounding map by path**; the planner already produced it and it may already hold the answer. Dispatch a fresh `Agent(Explore)` **only for what the map does not cover**, and record in the brief **why** the map was insufficient. If it is a decision that belongs to the user, return `NEEDS_CLARIFICATION` upward.
-5. **Once tests are green — review lenses in parallel.** Dispatch all four from one assistant message:
-   - `Agent(terylon-dev:edge-case-reviewer)`
-   - `Agent(terylon-dev:security-reviewer)`
-   - `Agent(terylon-dev:performance-reviewer)`
-   - `Agent(terylon-dev:architecture-reviewer)`
+5. **Once tests are green — the review lenses this diff touches, in parallel.** Read the task's diff and dispatch, from one assistant message, each lens whose row it meets:
+
+   | Lens | Runs when the diff |
+   |---|---|
+   | `Agent(terylon-dev:edge-case-reviewer)` | adds or changes a branch, a limit, the handling of an input or an error path |
+   | `Agent(terylon-dev:security-reviewer)` | touches input from outside the process, authentication or authorization, a secret, a query, command, path or template built from data, or what reaches a log or a response |
+   | `Agent(terylon-dev:performance-reviewer)` | adds or changes a loop or a query over data that can grow, I/O, a cache, or concurrency |
+   | `Agent(terylon-dev:architecture-reviewer)` | adds a module or a public interface, changes what depends on what, or moves a responsibility |
+
+   When you cannot tell whether a row is met, it is. A diff that meets none — a rename, a text, a constant — gets no lens. The review of the whole branch in phase 3 looks through every lens, so what one task leaves out is still looked at once.
+
+   **Name what you left out.** Write it to the ledger with the task, `Lenses: edge-case; left out: security (no outside input), …`, so the main thread can report it.
 
    Each lens returns a prioritized finding list; none of them edits.
 6. **Process the findings — classify before you route them.** Not every finding is a developer task, and treating them all as one is how a wrong design gets patched instead of fixed.

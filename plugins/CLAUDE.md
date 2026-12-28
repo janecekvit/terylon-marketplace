@@ -399,7 +399,7 @@ develop (skill, main thread — holds the gates)
     ├── developer ──▶ debugger  (on a failing test)
     │   └── <repo-local specialist>    conditional; capability gate below
     ├── security-reviewer  ┐
-    ├── performance-reviewer│ all four from one message, read-only
+    ├── performance-reviewer│ those the task's diff touches, read-only
     ├── architecture-reviewer
     ├── edge-case-reviewer ┘
     │   └── <repo-local specialist>    conditional; capability gate below
@@ -428,7 +428,7 @@ The `<repo-local specialist>` branches are **not ours**. A target repository may
 |---|---|---|
 | `develop` → `leader` → a persona → its `Explore` or specialist | the `Explore` or the specialist | it grounds itself; nothing chains further |
 | `develop` → `leader` → `pr-reviewer` → `code-reviewer` | `code-reviewer` | it reads every lens in its own context, and no skeptic checks its findings |
-| `test` → `tester` → a per-claim subagent → its specialist | the specialist | nothing chains further |
+| `test` → `tester` → a claim subagent → its specialist | the specialist | nothing chains further |
 
 **When a capability an agent needs is absent**, it says so, degrades to in-context work, and marks anything that needed the missing capability unverifiable. It does not quietly substitute the nearest available evidence — a unit fixture modelling N subagents is not a run of N subagents, and reporting it as one is the failure `terylon-test` exists to prevent.
 
@@ -444,7 +444,7 @@ test (skill, main thread — holds the write-back gate, reports token spend)
     ├── update-pr-checklist (read) ......... terylon-forge; the test plan, and the work item it links
     ├── update-work-item-checklist (read) .. terylon-forge; the acceptance criteria of that work item
     ├── verify-test-plan ................... engine: triage, coverage, routing, evidence
-    │   └── per-claim subagents            all from one message; claims are independent
+    │   └── claim subagents                all from one message; the small claims share one
     │       ├── run-build-and-tests        the project's build and suite — a shell is enough
     │       ├── run-ui-flows               the interface, through browser automation
     │       └── <repo-local specialist>    conditional; capability gate below

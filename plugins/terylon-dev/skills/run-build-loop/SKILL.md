@@ -21,7 +21,7 @@ So the ledger is written for a reader who has forgotten everything:
 | First line names the plan it belongs to | a ledger for another plan must be recognisable as such and left alone |
 | One `Task <N>: complete` line per finished task, with its commit hashes | the resume point is a grep, not a judgment |
 | A task mid-fix-loop records the round it is on | resuming re-enters the loop rather than restarting the task |
-| Every ruling that was made — a finding judged invalid, a conflict adjudicated | nobody watched it happen, and the reasoning is not recoverable from the diff |
+| Every ruling that was made — a finding judged invalid, a conflict adjudicated, a review lens left out | nobody watched it happen, and the reasoning is not recoverable from the diff |
 
 **After a compaction, trust the ledger and `git log` over your own recollection.** The commits the ledger names exist in git whether or not you remember making them. A task with a `complete` line is done; resume at the first task without one.
 
@@ -42,7 +42,7 @@ The per-task review loop remains the net for conflicts that only appear once cod
 per task
 ├── dispatch a fresh implementer with a brief (goal, files, criteria as test cases, grounding-map path)
 ├── implementer implements test-first, runs the covering tests, commits, self-reviews
-├── review the task
+├── review the task, through the lenses its diff touches
 │   ├── clean ──────────────▶ record completion in the ledger, next task
 │   └── findings ──▶ fix round (below)
 └── record completion
@@ -59,7 +59,7 @@ A review that returns findings starts a fix round. **Five rounds, and the escala
 | 1-3 | a fresh implementer on the same tier, briefed with the findings and the path to the task's report |
 | 4-5 | a fresh implementer on a model at least one tier above the one that got stuck |
 
-Each round is followed by a **scoped re-review** of the fix diff only — not a re-review of the whole task.
+Each round is followed by a **scoped re-review** of the fix diff only, through the lenses that diff touches — not a re-review of the whole task.
 
 **When round 5 still leaves findings open, adjudicate each one.** A finding that is load-bearing stops the run: report blocked, with the ledger path and the surviving findings. Findings that are not load-bearing are parked in the ledger **with the ruling and its reasoning**, and the task completes.
 

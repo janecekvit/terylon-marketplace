@@ -198,7 +198,7 @@ develop (skill, main thread — holds the gates)
     ├── planner
     ├── developer ──▶ debugger  (on a failing test)
     ├── security-reviewer  ┐
-    ├── performance-reviewer│ parallel, read-only
+    ├── performance-reviewer│ those the diff touches, parallel
     ├── architecture-reviewer
     ├── edge-case-reviewer ┘
     └── whole-branch review:
