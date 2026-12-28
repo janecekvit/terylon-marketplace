@@ -6,6 +6,7 @@
 //
 //     OET = modelFactor x (output + cacheWriteWeight x cacheWrite + cacheReadWeight x cacheRead)
 //
+// modelFactor and cacheReadWeight are the model's own; cacheWriteWeight is the same for every model.
 // The weights live in weights.json beside this file, as ratios rather than prices. Both the
 // measure-token-spend skill and the SubagentStop hook load them from here, so a single edit
 // re-weights every consumer at once.
@@ -15,19 +16,18 @@ const path = require("path");
 
 const WEIGHTS_PATH = path.join(__dirname, "weights.json");
 
-// Model identifiers arrive as full strings ("claude-opus-5[1m]", "claude-sonnet-4-5-20250929").
-// The family is the only part the weight table keys on, so match it as a substring and keep the
-// table free of every dated variant that will ever ship.
-const MODEL_FAMILY_PATTERN = /(opus|sonnet|haiku)/i;
+// Model identifiers arrive as full strings ("claude-opus-5-6[1m]", "claude-sonnet-4-5-20250929").
+// The family and a version of one or two short numbers are what the table keys on; a date behind
+// them is longer and never read as a version.
+const MODEL_PATTERN = /(fable|mythos|opus|sonnet|haiku)((?:-\d{1,2}(?!\d)){0,2})/i;
 
-// Used when weights.json is missing or unparseable. Identical to the shipped file, so a broken
-// read degrades to the documented defaults rather than to zero — a zero weight would silently
-// report every run as free.
+// Used when weights.json is missing or unparseable: the shipped file's buckets and its default row, so
+// a broken read degrades to the unit rather than to zero, which would report every run as free.
 const FALLBACK_WEIGHTS =
 {
     readOn: "unknown",
     bucket: { output: 1.0, cacheWrite: 0.25, cacheRead: 0.02 },
-    model: { default: 1.0, opus: 1.0, sonnet: 0.2, haiku: 0.05 },
+    model: { default: { factor: 1.0, cacheRead: 0.02 } },
 };
 
 function loadWeights(weightsPath)
@@ -53,17 +53,12 @@ function loadWeights(weightsPath)
     }
 }
 
-function modelFactor(modelIdentifier, weights)
+// The row of the model table an identifier takes: its own version, else its family, else the default.
+function modelWeights(modelIdentifier, weights)
 {
     const table = (weights || FALLBACK_WEIGHTS).model;
-    const fallback = typeof table.default === "number" ? table.default : 1.0;
-
-    if (typeof modelIdentifier !== "string")
-    {
-        return fallback;
-    }
-
-    const matched = MODEL_FAMILY_PATTERN.exec(modelIdentifier);
+    const fallback = table.default || FALLBACK_WEIGHTS.model.default;
+    const matched = typeof modelIdentifier === "string" ? MODEL_PATTERN.exec(modelIdentifier) : null;
 
     if (matched === null)
     {
@@ -72,19 +67,21 @@ function modelFactor(modelIdentifier, weights)
 
     const family = matched[1].toLowerCase();
 
-    return typeof table[family] === "number" ? table[family] : fallback;
+    return table[family + matched[2]] || table[family] || fallback;
 }
 
 function outputEquivalentTokens(usage, modelIdentifier, weights)
 {
     const resolved = weights || loadWeights();
     const bucket = resolved.bucket;
+    const model = modelWeights(modelIdentifier, resolved);
+    const cacheReadWeight = typeof model.cacheRead === "number" ? model.cacheRead : bucket.cacheRead;
 
     const weighted = (usage.output || 0) * bucket.output
         + (usage.cacheWrite || 0) * bucket.cacheWrite
-        + (usage.cacheRead || 0) * bucket.cacheRead;
+        + (usage.cacheRead || 0) * cacheReadWeight;
 
-    return Math.round(weighted * modelFactor(modelIdentifier, resolved));
+    return Math.round(weighted * model.factor);
 }
 
 module.exports =
@@ -92,6 +89,6 @@ module.exports =
     WEIGHTS_PATH,
     FALLBACK_WEIGHTS,
     loadWeights,
-    modelFactor,
+    modelWeights,
     outputEquivalentTokens,
 };
