@@ -2,7 +2,7 @@
 
 **The marketplace's root** — the conventions every persona shares, and the measurement of what a run cost. No dependencies, no MCP server, no git; every other Terylon plugin sits on top of it.
 
-> **Successor to `terylon-metrics`.** That plugin no longer exists; everything it shipped lives here. If your `.claude/settings.json` enables `terylon-metrics@terylon`, rename the key to `terylon-core@terylon` — see *Migration* below.
+> A repository that still enables `terylon-metrics@terylon`, or enabled `terylon-core` alone for the plan format, follows `docs/onboarding/migrating.md` in the marketplace repository.
 
 ## Where it sits
 
@@ -24,7 +24,7 @@ terylon-core  ← you are here      the root: nothing below it, everything above
 
 ## What belongs here
 
-Only what **every** plugin above may need and that needs nothing itself. A component whose consumers all sit in one plugin belongs in that plugin instead — `write-plan` and `run-build-loop` were held here and moved to `terylon-dev` for exactly that reason. The root stays small on purpose: everything in it is installed for everyone.
+Only what **every** plugin above may need and that needs nothing itself. A component whose consumers all sit in one plugin belongs in that plugin instead — `write-plan` and `run-build-loop` live in `terylon-dev` for exactly that reason. The root stays small on purpose: everything in it is installed for everyone.
 
 | Belongs here | Does not |
 |---|---|
@@ -43,7 +43,7 @@ Only what **every** plugin above may need and that needs nothing itself. A compo
 The plugin registers a **`SubagentStop`** hook (`hooks/record-agent-spend.js`). It appends one JSON line per completed subagent to `docs/terylon/monitoring/<session>-spend.jsonl` in the repository the run works in:
 
 ```json
-{"at":"…","agent":"agent-a1b2","type":"developer","model":"claude-sonnet-4-5","output":1200,"cacheRead":840000,"cacheWrite":31000,"oet":4600}
+{"at":"…","agent":"agent-a1b2","type":"developer","model":"claude-sonnet-5-6","output":1200,"cacheRead":840000,"cacheWrite":31000,"oet":5150}
 ```
 
 Measurement that has to be remembered is measurement that stops happening, so nothing invokes this — it records by itself, and a run that ends badly is measured anyway. It reads only the bytes that are new since the last event, and fails open: any error exits 0 with no output.
@@ -90,22 +90,6 @@ Into `.claude/settings.json`:
 ```
 
 Enabling any other Terylon plugin installs it automatically — it is the root of the dependency chain.
-
-## Skills that moved out
-
-`write-plan` and `run-build-loop` shipped here in `1.0.x` and now live in **`terylon-dev`**. Both are consumed only by that plugin's `develop`, `leader` and `planner`, and a root that carries a single plugin's methodology is installed for everyone who does not need it.
-
-Nothing changes for a caller: skills are addressed **by name**, so an agent loading `write-plan` keeps working as long as `terylon-dev` is enabled. A repository that enabled `terylon-core` alone in order to get the plan format must now enable `terylon-dev`.
-
-## Migration from terylon-metrics
-
-| Was | Is |
-|---|---|
-| `"terylon-metrics@terylon": true` | `"terylon-core@terylon": true` |
-| `plugins/terylon-metrics/skills/measure-token-spend/…` | `plugins/terylon-core/skills/measure-token-spend/…` |
-| the skill loaded by name as `measure-token-spend` | unchanged — skills are addressed by name, not by plugin |
-
-Only the enablement key changes. Anything that loaded `measure-token-spend` by name keeps working.
 
 ## Requirements
 
