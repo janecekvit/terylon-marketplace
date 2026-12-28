@@ -29,7 +29,7 @@ confirmation by default.
 
 ## Prerequisites
 
-- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps the `ado` MCP server with it. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
+- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps its `connect` skill registers the `ado` MCP server. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
 - Local clone of the PR's source branch checked out (you'll edit files in place).
 - Git worktree clean OR user is fine with mixing reviewer-driven edits into existing changes.
 
@@ -51,11 +51,9 @@ Skip with a chat message if any of:
 
 **All three come from `eligibility-check`'s normalised verdict.** Comparing a raw field against English words matches nothing on either forge, and the gate then fails **open**.
 
-**Ownership gate (this skill's own rule — keep here, do NOT delegate):** compare the author `fetch-pr-metadata` returns against the local identity, and proceed only if the PR is **your own**.
+**Ownership gate (this skill's own rule — keep here, do NOT delegate):** compare `author` from `eligibility-check` against the local identity from **`resolve-current-user`**, and proceed only if the PR is **your own**. The port reports both in the same form on purpose — an email on one forge, a handle on the other, but never mixed.
 
-Both sides of the comparison come from the port: `author` from `eligibility-check`, and the local identity from **`resolve-current-user`**. They are reported in the same form on purpose — an email on one forge, a handle on the other, but never mixed — because comparing a handle against an email never matches and leaves the gate permanently shut.
-
-**Do not fetch the local identity yourself.** A platform command here is the port asking a question it already answers, and it is how one forge's vocabulary gets back in. **If the two cannot be compared, stop** rather than assuming ownership.
+**Do not fetch the local identity yourself**, and **if the two cannot be compared, stop** rather than assuming ownership.
 
 ### 3. Fetch active threads
 
@@ -109,7 +107,8 @@ For each thread, produce:
 
 For each mechanical item:
 
-1. `Read` the file to confirm its current content still matches the anchored span.
+1. `Read` the file to confirm its current content still matches the anchored span. If the PR moved on
+   and it does not, surface the conflict instead of guessing.
 2. If indentation in the suggestion block doesn't match the file's tabs/spaces, normalise to
    the file's existing convention (a suggestion block can lose tab/space fidelity in transit on either forge).
 3. `Edit` with `old_string` = exact current lines, `new_string` = suggestion block content.
@@ -127,9 +126,7 @@ the user's chosen edit text.
 
 ### 8. (Optional) Reply on each addressed thread
 
-**Re-check eligibility first.** Re-fetch the PR metadata via the `fetch-pr-metadata` recipe and skip posting if `isOpen` went false or `isDraft` flipped true. The snapshot from step 2 is stale by now: applying the edits took time, and default mode waited for the user on top of that. The sibling `review-pr` does this at its step 6.
-
-The stakes here are lower than in `write-pr-description` — the `reply-to-thread` operation is additive, so the worst case is a reply landing on a PR someone just completed. That is noise rather than data loss, but it is noise with your name on it.
+**Re-check eligibility first.** Re-fetch the PR metadata via the `fetch-pr-metadata` recipe and skip posting if `isOpen` went false or `isDraft` flipped true. The snapshot from step 2 is stale by now: applying the edits took time, and default mode waited for the user on top of that.
 
 Per thread that was successfully addressed, post a short reply ending with the standard footer:
 
@@ -140,7 +137,7 @@ Addressed in local working tree (commit pending). <one-line description of the e
 *🤖 Generated with [Claude Code](https://claude.ai/code) — address-pr-comments@<plugin-version> · <model> / <effort>*
 ```
 
-`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (parse the `version` field). `<model>` is the model the run executes under (e.g. `opus-4.8`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
+`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (parse the `version` field). `<model>` is the model the run executes under (e.g. `opus-5.6`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
 
 Follow the **reply-to-thread** operation for the exact arguments, then post it yourself. **NO-AUTO-CLOSE:** never mark a thread resolved or fixed — that is the reviewer's or the user's judgement, on either forge.
 
@@ -170,28 +167,10 @@ Do NOT commit without explicit user permission, and never push. After edits are 
    → No automatic action; user decides.
 ```
 
+If `git status` shows uncommitted work outside the files these edits touch, say so in the summary.
+
 Then: `Reply "do it" to apply mechanical edits. Inline / conceptual items will be walked through individually.`
-
-## Common mistakes
-
-- Treating threads posted by `review-pr` as reviewer feedback — would create
-  a self-referential loop. Filter them out in step 3 (match on `Generated with [Claude Code]`).
-- Reading a stale file: the PR may have been updated since the reviewer commented. If the
-  anchored span no longer points at the lines the suggestion targeted, surface the conflict
-  instead of guessing.
-- Auto-closing threads after edit: tempting, but the reviewer is the one who marks "fixed".
-  Do not run the `update-thread-status` operation with `status: 2` from this skill.
-- Mixing reviewer edits into unrelated in-flight changes silently. If `git status` shows
-  uncommitted work outside the touched files, mention it in the summary.
-- Indentation drift between the suggestion block and the file (tabs vs spaces). Normalise
-  to the file's convention before applying.
 
 ## Verification
 
-1. `/address-pr-comments <my-PR-url> --dry-run` on a PR with at least one
-   `` ```suggestion `` block reviewer thread. Expect: chat summary with that thread under
-   "Mechanical". No edits.
-2. Re-run without `--dry-run`. Expect: same summary, prompt for confirmation, then `Edit`
-   applies the suggestion. `git diff` shows exactly the suggested change.
-3. (Optional) Approve thread reply step. Expect: reviewer thread now has a child comment
-   from Claude saying "Addressed in local working tree".
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

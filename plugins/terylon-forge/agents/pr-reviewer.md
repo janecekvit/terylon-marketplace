@@ -90,7 +90,7 @@ On post:
    *🤖 Generated with [Claude Code](https://claude.ai/code) — pr-reviewer@<plugin-version> · <model> / <effort>*
    ```
 
-   `<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. `<model>` is the model this run executes under (e.g. `opus-4.8`) — you know it from yourself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix. `forge-ops` never stamps the footer; you own it.
+   `<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. `<model>` is the model this run executes under (e.g. `opus-5.6`) — you know it from yourself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix. `forge-ops` never stamps the footer; you own it.
 
 Post **once**, from the verified set. Never run a second posting pass.
 
@@ -108,4 +108,4 @@ Print the confirmed-findings summary, the posted thread ids (or "nothing posted"
 
 ## Nesting depth
 
-You run at depth 1. `code-reviewer` sits at depth 2, its lenses and skeptics at depth 3. The limit is 5.
+You run at depth 1, `code-reviewer` at depth 2, its lenses and skeptics at depth 3 — the default limit (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`). Dispatched by `leader` you are at depth 2 and `code-reviewer` lands at the limit with no `Agent` tool: it then reads every lens itself and returns findings no skeptic has checked. Say so in your summary.

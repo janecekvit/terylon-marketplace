@@ -36,7 +36,7 @@ Per item: what was **checked**, what came of it, and what that leaves unproven. 
 
 ## Prerequisites
 
-- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps the `ado` MCP server with it. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
+- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps its `connect` skill registers the `ado` MCP server. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
 - Call shapes come from the **`forge-ops`** engine skill of whichever adapter `resolve-forge` names — **load it by name** before the first platform call.
 
 ## Shape of a run
@@ -54,7 +54,7 @@ write
 └── 6  write ................... the thread first, then the rewritten plan
 ```
 
-There is no step 3, and that is deliberate: this skill has **no `Agent` tool** and dispatches nothing. The checking happens in the caller's context, under whatever discipline the caller carries — none of which would hold here.
+Step 3 is the caller's: this skill has **no `Agent` tool** and dispatches nothing. The checking happens in the caller's context, under whatever discipline the caller carries — none of which would hold here.
 
 **Acceptance criteria on a work item are handled by the sibling skill `update-work-item-checklist`, not here.** They are the same kind of list with the same problem, but they live on a different object in a different field — so they get their own transport rather than blurring this one into a thing that half-handles both.
 
@@ -112,8 +112,6 @@ The last two rows are the reason this skill exists.
 
 **Re-run the eligibility check on what comes back**, as `forge-ops` prescribes and `review-pr` does at its own step 6. A PR that was completed or abandoned during the wait must not be written to; a verification thread arriving after a merge is noise on something nobody will read again. Fetching the description alone answers what the plan says and not whether writing to it is still allowed.
 
-This is not theoretical. A run of this workflow by hand found that the author had ticked eight boxes in the browser while the verification was running; writing from the earlier snapshot would have erased all eight.
-
 Fetching is half the job. **Reconcile the fresh description against the one you verified against**, item by item:
 
 | Changed during the wait | What to do |
@@ -148,7 +146,7 @@ Rewrite **only the scope step 2 selected** — the shared sentinel region, or th
 
 The group headings carry what a checkbox cannot. Do not try to encode three states in two.
 
-**Use the engine's names for the classes.** *Not verifiable here* is the engine's, and it means any absent capability — another project root, a credential, browser automation that is not installed. An earlier draft of this skill headed that group "Not verifiable from outside the target project", which names one cause as though it were the class and quietly tells a reader that a missing browser belongs somewhere else.
+**Use the engine's names for the classes.** *Not verifiable here* is the engine's, and it means any absent capability — another project root, a credential, browser automation that is not installed. Naming one cause in the heading would tell the reader the others belong elsewhere.
 
 ### Order of writes
 
@@ -164,11 +162,11 @@ The thread has no length limit, which is why the detail belongs there and not in
 
 The rewritten description must fit the forge's description limit, which `forge-ops` declares. **Before the write, read [`references/description-cap.md`](references/description-cap.md)** for how the cap is measured and what is shortened, in which order, when the rewritten plan would exceed it.
 
-### Why this skill may write `- [X]` when nothing else may
+### Why this skill may write `- [X]` when a generator may not
 
-`forge-ops` states the house rule: checklists use `- [ ]` only, never `- [x]`. It exists because a pre-checked box renders as a claim nobody verified, and on at least one forge as a static tick the reader cannot untick, so a box checked on the author's say-so is a claim nobody verified and nobody can withdraw.
+`forge-ops` states the house rule: checklists use `- [ ]` only, never `- [x]`. It exists because a box checked on the author's say-so is a claim nobody verified, and on at least one forge a static tick the reader cannot untick.
 
-**This skill holds the only carve-out, and only while it earns it:**
+**This skill and `update-work-item-checklist` hold the one carve-out, and only while they earn it:**
 
 | Condition | Why it is the condition |
 |---|---|
@@ -196,22 +194,6 @@ End the thread with the footer, exactly as `forge-ops` requires of every posted 
 ### 7. Do not commit
 
 This skill reads the repository to verify it and writes only to the PR. No commit, no staging, no branch change.
-
-## Common mistakes
-
-- **Checking anything yourself.** You write a result; you do not produce one. A skill that both ran the check and wrote the tick is marking its own homework, and the separation is what stops that.
-- **Writing a tick the result does not support.** The caller decided the classification, but the tick gate is yours: executed, passed, and a `covering` bearing on the item. A result asking for more is a caller bug — refuse it and say so.
-- **Silently unticking.** Report the downgrade; hiding it repeats the original fault in the other direction.
-- **Writing from a stale read.** Re-fetch at step 5, always — and re-check eligibility with it, not just the description.
-- **Re-fetching and then not reconciling.** The fetch is half of step 5; an item added during the wait is dropped without the other half.
-- **Fighting `write-pr-description` over the region.** Same sentinel — but **not** the same rules about ticks. Rewrite in place and leave the rest.
-- **Putting the evidence in the description.** It belongs in the thread, which has no length limit and does not push the plan over one.
-- **Writing the description before the thread.** The plan says "evidence in the thread below"; write it first and it points at nothing.
-- **Opening a new thread on every run.** Match the prior-run sentinel and reply instead.
-- **Trimming by byte count.** The cap is code points; multi-byte punctuation makes bytes overstate the length. `wc -m` is not a way out — outside a UTF-8 locale it returns bytes as well.
-- **Losing `format: "Markdown"` on the write.** The field defaults to HTML, in which `- [ ]` stops being a checkbox — the whole point of writing there.
-- **Renaming a class in a heading.** *Not verifiable here* covers any missing capability; naming one cause in the heading tells the reader the others belong elsewhere.
-- **Reaching for a work item.** Acceptance criteria live in the sibling `update-work-item-checklist`. Point at it rather than half-handling them here.
 
 ## Verification
 

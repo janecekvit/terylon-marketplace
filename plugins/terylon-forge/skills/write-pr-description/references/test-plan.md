@@ -1,8 +1,7 @@
 # write-pr-description — the test plan
 
-**Checklist items in `## Test plan` (or any other checklist-style section) MUST use
-unchecked markdown checkboxes `- [ ]`.** Do NOT pre-check items with `- [x]` and do NOT
-substitute static glyphs (`✓`, `✅`, `🟢`, "Done", etc.) for the checkbox. Reason: a
+**Checklist items in `## Test plan` (or any other checklist-style section) use unchecked
+markdown checkboxes `- [ ]`.** Do not pre-check items with `- [x]` and do not substitute static glyphs (`✓`, `✅`, `🟢`, "Done", etc.) for the checkbox. Reason: a
 pre-checked box is a claim nobody verified, and on at least one forge it renders as a
 static tick the reviewer cannot toggle at all, which
 defeats the purpose of a checklist. Even items you have already verified locally stay as
@@ -39,9 +38,6 @@ template sections it cannot fill. An empty-but-honest section costs the author a
 section of invented procedures costs the reader their trust in every checklist this marketplace
 writes, because the tester will return them as *untestable as written* and the pull request will
 read as unverified.
-
-This is the same rule the verification pipeline holds itself to: a missing capability is
-reported, never quietly replaced by the nearest available substitute.
 
 **Carry across any tick you find; never regenerate over one.** Something may have ticked
 items since this description was last written — a reviewer by hand, or a skill that

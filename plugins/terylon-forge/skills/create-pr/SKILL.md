@@ -40,13 +40,13 @@ Opens a pull request for the current branch and wires up what belongs around it:
 ## Prerequisites
 
 - A local clone, checked out on the branch the PR opens from.
-- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps the `ado` MCP server with it. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
+- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps its `connect` skill registers the `ado` MCP server. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
 
 ## Required sub-skills
 
 Both are hard dependencies. This skill is transport: it owns the *sequence* and the *gates*, nothing else.
 
-- **`forge-ops`** (from the adapter `resolve-forge` names) — owns every platform mechanic used here: repository identity, PR metadata and creation, item detection and linking, identity resolution, reviewers, auto-merge, field encodings and enums. **Load it before the first platform call of the run.** Where this file and `forge-ops` disagree, **`forge-ops` wins**: it is what gets corrected when a pinned server version is bumped or a CLI changes, and both do change.
+- **`forge-ops`** (from the adapter `resolve-forge` names) — owns every platform mechanic used here: repository identity, PR metadata and creation, item detection and linking, identity resolution, reviewers, auto-merge, field encodings and enums. **Load it before the first platform call of the run.** Where this file and `forge-ops` disagree, **`forge-ops` wins**: it is what gets corrected when a server's tools or a CLI change, and both do change.
 - **`write-pr-description`** (same plugin) — owns description generation, the length budget, the sentinel and the locate-or-append logic. This skill calls it and posts what it returns.
 
 **This skill names operations, never tools.** The operation names below are the port's; what each resolves to is the adapter's business, and the two resolve differently — a namespaced MCP tool on Azure DevOps, a `gh` invocation on GitHub. That is also why both surfaces sit in `allowed-tools`: an absent one is inert.
@@ -87,7 +87,7 @@ This skill takes no URL, so **resolve the forge first**: invoke `resolve-forge`,
 
 The adapter checks its own preconditions at this point through the `check-preconditions` operation, and what they are differs: one forge has an organisation setting that must match the remote, or every call goes somewhere the remote does not describe; the other has no such setting and checks only that its authentication is live. `forge-ops` runs whichever applies and reports usable or not, with the reason.
 
-Then run the `resolve-repo-id` operation once — its result is what every later operation identifies the repository by, whether that is a GUID or an `{owner}/{repo}` string:
+Then run the `resolve-repo-id` operation once — its result is what every later operation identifies the repository by, whether that is a GUID or an `{owner}/{repo}` string.
 
 Cache what it returns and pass it on unchanged. **Do not take it apart**: on one forge it is a pair of GUIDs, one of which is mandatory for item linking and rejected everywhere a name would do; on the other it is a single `{owner}/{repo}` string. A transport that reassembles either shape has taken on the adapter's job.
 
@@ -151,7 +151,7 @@ An **item** is a work item on Azure DevOps and an issue on GitHub. The port call
 
 Skipped entirely under `--no-work-items`. With `--work-items=<ids>` the user has spoken — validate them, but do not run the ladder.
 
-Read what is already linked with the **`list-linked-items`** operation rather than assuming the metadata carries it: on Azure DevOps the metadata fetch has been measured returning **no linked-item key at all** even on a pull request that demonstrably had one, so a transport reading it from there sees an empty set and re-links what is already linked. **Ids may come back as strings** — coerce before comparing. Already-linked items are reported as such and are never link targets.
+Read what is already linked with the **`list-linked-items`** operation rather than assuming the metadata carries it: on Azure DevOps the metadata may carry **no linked-item key at all** for a pull request that has a linked item, so a transport reading it from there sees an empty set and re-links what is already linked. **Ids may come back as strings** — coerce before comparing. Already-linked items are reported as such and are never link targets.
 
 | Rung | Source | Pattern | Confidence |
 |---|---|---|---|
@@ -271,7 +271,7 @@ Print the pull request's URL as the create operation returned it, and one line p
 
 **How to refer to a pull request in posted text is the forge's convention, not ours.** Where pull requests and items are numbered in separate sequences, `#<id>` means an item and a pull request needs its own sigil; where one sequence numbers both, `#<id>` is unambiguous. `forge-ops` states which, and getting it wrong links a real but unrelated object.
 
-**A sigil is also scoped, and the scope is not the forge's whole account.** Numbers are per-repository on both sides, so a bare sigil is only unambiguous where the repository is implied by where the text sits — inside that pull request's own threads. **Anywhere else, and in a work-item or issue comment above all, write the full URL.** A bare sigil there was measured resolving to a same-numbered pull request in a different repository of the same project, which did not exist: a dead link, in a comment whose whole purpose was to point at evidence.
+**A sigil is also scoped, and the scope is not the forge's whole account.** Numbers are per-repository on both sides, so a bare sigil is only unambiguous where the repository is implied by where the text sits — inside that pull request's own threads. **Anywhere else, and in a work-item or issue comment above all, write the full URL.** A bare sigil there can resolve to the same number in a different repository of the same project.
 
 ### 12. Do not commit
 
@@ -289,10 +289,6 @@ This skill reads the local history and may push (step 3, with permission). It ne
 | Add reviewers | Yes | **Emails them, no unsend** | **No — always ask** |
 | Set auto-merge | **No — it merges** | **Merges, may delete the branch, transitions linked items** | **Never** |
 | `bypassReason` | — | — | **Prohibited outright** |
-
-## Common mistakes
-
-The mistakes this skill has been seen to make, each with its correction, are in [`references/common-mistakes.md`](references/common-mistakes.md). Read it before step 7.
 
 ## Verification
 

@@ -39,7 +39,7 @@ Per item: what was **checked**, what came of it, and what that leaves unproven. 
 
 ## Prerequisites
 
-- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps the `ado` MCP server with it. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
+- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps its `connect` skill registers the `ado` MCP server. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
 - Call shapes come from the **`forge-ops`** engine skill of whichever adapter `resolve-forge` names — load it by name, plugin-qualified when both are enabled, before the first platform call. This skill leans on `fetch-work-item`, `update-work-item`, `item-comments-read`, `item-comment-post` and the item half of `detect-prior-run`.
 
 ## Shape of a run
@@ -58,7 +58,7 @@ write
 └── 7  write ................... the comment first, then the annotated field
 ```
 
-There is no step 3, and that is deliberate: this skill has **no `Agent` tool** and dispatches nothing. The checking happens in the caller's context, under whatever discipline the caller carries — none of which would hold here.
+Step 3 is the caller's: this skill has **no `Agent` tool** and dispatches nothing. The checking happens in the caller's context, under whatever discipline the caller carries — none of which would hold here.
 
 ## Workflow
 
@@ -151,9 +151,9 @@ One work-item comment carries everything a checkbox cannot:
 
 #### The field — annotate in place
 
-Rewrite the `AcceptanceCriteria` field **only** to change checkbox states. Keep the author's headings, ordering and item wording **verbatim**. Do not add group headings, do not reorder, do not reword — the three-group rewrite is `update-pr-checklist`'s answer to a flat test plan; acceptance criteria are the author's structured contract and stay theirs.
+Rewrite the criteria **only** to change checkbox states, where `forge-ops` says they live. Keep the author's headings, ordering and item wording **verbatim**. Do not add group headings, do not reorder, do not reword — the three-group rewrite is `update-pr-checklist`'s answer to a flat test plan; acceptance criteria are the author's structured contract and stay theirs.
 
-Write with the `update-work-item` recipe from `forge-ops`. The field is already Markdown (step 2 refused otherwise), so no format patch is needed; a Markdown body sent to a Markdown field renders correctly.
+Write with the `update-work-item` recipe from `forge-ops`; how the write states the Markdown encoding is the recipe's.
 
 Every `- [X]` left in the field must satisfy the tick gate — executed, passed, covering bears on it. Everything else is `- [ ]`, and the comment says why.
 
@@ -167,29 +167,6 @@ Every `- [X]` left in the field must satisfy the tick gate — executed, passed,
 
 This skill reads the repository only as a caller needs and writes only to the work item — its field and one comment. No commit, no staging, no branch change.
 
-## Common mistakes
-
-- **Checking anything yourself.** You write a result; you do not produce one.
-- **Writing a tick the result does not support.** The tick gate is yours: executed, passed, and a `covering` bearing on the item.
-- **Regrouping the criteria.** Annotate in place. The author's structure is the contract; only the checkbox states are yours.
-- **Rewriting a field that contains `<…>`.** The update drops it silently. Comment-only, and say why (step 6).
-- **Ticking in an HTML field.** The box is dead there. Report it; do not auto-convert the author's field.
-- **Silently unticking.** Report the downgrade; revision history makes it recoverable, not invisible.
-- **Writing from a stale read.** Re-fetch at step 5, always, and reconcile.
-- **Posting a fresh comment every run.** Match the sentinel and update the prior comment instead.
-- **Putting the evidence in the field.** It belongs in the comment; the field carries only the tick states.
-- **Inventing criteria.** An empty field means nothing to read.
-
 ## Verification
 
-1. **Read:** given a work item id, the acceptance criteria come back with their encoding reported. No write tool is called and nothing is dispatched; this skill has no `Agent` and must not acquire one.
-2. **Read, no criteria:** a work item with an empty `AcceptanceCriteria` reports nothing to read, and invents none.
-3. **HTML field:** an HTML `AcceptanceCriteria` is reported as such, nothing is ticked, and the field is not auto-converted.
-4. **`--dry-run`:** the annotated field and the comment are printed, nothing is written, no `update-work-item` or `item-comment-post` write is made.
-5. **Write order:** the comment appears **first**, then the field is annotated; the author's headings and wording survive verbatim, only checkbox states change.
-6. **Ticking discipline:** every `- [X]` corresponds to an item the result marks executed and passed, with a `covering` bearing on it.
-7. **A tick with nothing behind it** is downgraded to `- [ ]`, kept in place, and named in the comment — never removed silently.
-8. **Angle-bracket guard:** given an item containing a literal `<…>`, the field is left untouched and the comment says so; a field of `&lt;…&gt;`-escaped items writes normally.
-9. **Reconciliation:** with one item added, one edited and one ticked by the author during the wait, the added item survives unticked, the edited one returns to `- [ ]`, a browser tick is superseded only where the result has evidence, and all three are named in the comment.
-10. **Idempotence:** a second run over an unchanged branch updates the prior sentinel comment rather than posting another, and produces the same field.
-11. **Nothing else is written:** no PR, no commit, no tracked-file change in the repository.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

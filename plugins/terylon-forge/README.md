@@ -2,7 +2,7 @@
 
 The **forge port**. It carries the pull request workflow — review, description, comment handling, checklist write-back — written against an **operation catalog** rather than against one hosting platform, so the same transports run on Azure DevOps and on GitHub.
 
-**It ships no adapter, and must not.** Declaring one would install an Azure DevOps MCP server in a GitHub repository, which is the whole reason this plugin exists. Enable `terylon-ado` or `terylon-github` beside it.
+**It ships no adapter, and must not.** Declaring one would install one platform's mechanics in every repository hosted on the other, which is the whole reason this plugin exists. Enable `terylon-ado` or `terylon-github` beside it.
 
 ## Where it sits
 
@@ -111,4 +111,4 @@ Worktree isolation and the local review engine come from `terylon-git`, installe
 /terylon-git:code-review
 ```
 
-> **Migrating from `terylon-devops`.** That plugin no longer exists. It split in two: the transports and the agent came here, the Azure DevOps mechanics and the MCP server went to `terylon-ado`. Replace `"terylon-devops@terylon"` with `"terylon-ado@terylon"` — the port installs as its dependency. The transports kept their names; the engine skill `ado-mcp` is now `forge-ops`, and the MCP namespace `mcp__plugin_terylon-devops_ado__*` is now `mcp__ado__*`.
+> A repository that still enables `terylon-devops@terylon` follows `docs/onboarding/migrating.md` in the marketplace repository.
