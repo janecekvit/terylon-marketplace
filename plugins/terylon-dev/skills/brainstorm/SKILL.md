@@ -171,7 +171,7 @@ The hand-off is the user's call. A brainstorm that starts the build has removed 
 
 ## When `develop` is the caller
 
-`develop` loads this skill **by name** as the second mode of Gate 0. Three things change:
+`develop` loads this skill **by name** as the second mode of Gate 0. Four things change:
 
 | | |
 |---|---|
@@ -192,28 +192,6 @@ docs/terylon/
 
 Both live under `docs/terylon/`, the gitignored working tree. Nothing this skill writes is committed.
 
-## Common mistakes
-
-- **Asking what the repository already answers.** Grounding comes before the first question, not after the third.
-- **More than one question per message.** Two questions in one message get one answer.
-- **A question with no recommendation.** The user asked for help shaping the idea; a menu is not shaping.
-- **Describing an option that has a shape.** Draw it in the preview.
-- **Writing the plan.** Tasks, file maps and test-first ordering are `planner`'s, after a workspace exists.
-- **Naming a file path in the design.** It goes stale immediately and `planner` redraws it anyway.
-- **Splitting on bullets.** Only independent deliverables split.
-- **Colliding slugs.** Two items that slugify the same share a seed-spec and merge two builds into one.
-- **Producing a seed Gate 0 has to re-interrogate.** If the seed does not carry the answers, the dialogue was wasted.
-- **Running `develop` at the end.** The hand-off is offered, never taken.
-- **Recording only the conclusion.** Without the rejected alternatives, the next reader re-argues the whole thing.
-
 ## Verification
 
-1. **Discovery:** `/terylon-dev:brainstorm` appears in autocomplete; the skill loads by name from `develop`.
-2. **Grounding precedes questions:** the run states what it found in the repository before the first `AskUserQuestion`.
-3. **One question per message**, each with a marked recommendation, and options with a stated cost.
-4. **Decomposition:** a three-part idea yields one design document and three seed-specs under distinct slugs; a single-deliverable idea whose scope is a bulleted list yields **one**; `--no-decompose` yields one from either.
-5. **Seed shape:** every seed-spec carries the `brainstormed:` marker, a title, a description, acceptance criteria written as outcomes, and links — the shape `develop`'s Gate 0 produces.
-6. **No implementation prescribed:** neither the design document nor any seed-spec names a file path, a function, or a command.
-7. **Decisions recorded:** the design document's decisions table has one row per fork taken in the dialogue, each with the rejected alternative and the reason.
-8. **Hand-off is offered, not taken:** the run ends with an offer; no workspace, branch, or build is started.
-9. **From `develop`:** an item triaged as vague enters this skill, and the resulting count is restated by `develop` before any workspace is created.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

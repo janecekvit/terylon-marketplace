@@ -25,7 +25,7 @@ An `<item>` is an **item URL from either forge** — an Azure DevOps work item (
 **Any number of items, of either kind, mixed freely.** URLs separate themselves; prose items are separated by **`---` on its own line**. Prose without a `---` is one item no matter how many bullets it contains — see step 1. Each item becomes its own workspace and its own `leader`, run concurrently; the ceiling and the rest of the mechanics are in *Fan-out*.
 
 - `--dry-run` — stop after Gate 1 (plan only, no code).
-- `--auto` — skip the *pauses* at the gates; `leader` runs the loop on its own. The git rules still hold. It does **not** skip `CONTINUE`: that status pauses for nobody, and suppressing it is what made an unattended build carry one leader's context from the first task to the last.
+- `--auto` — skip the *pauses* at the gates; `leader` runs the loop on its own. The git rules still hold. It does **not** skip `CONTINUE`: that status pauses for nobody, and it is what keeps an unattended build from carrying one leader's context from the first task to the last.
 - `--here` — stay in the current checkout instead of an isolated worktree. Use only when you are already on the intended feature branch.
 - `--no-finish` — end at `BUILD_COMPLETE`, skip Gate 3: [`references/hosted-run.md`](references/hosted-run.md).
 - `--no-brainstorm` — skip the Gate 0 triage and run the ordinary intake, however vague the item looks.
@@ -201,25 +201,11 @@ Handle the return:
 
 #### A gate is cheap, and a long leader run is not
 
-Re-dispatching `leader` starts a **new instance with fresh context** — that is what `Agent(…)` does, and it is a different mechanism from `SendMessage`, which resumes an existing agent and does retain its full history. This pipeline uses the first. Nothing is replayed.
+Re-dispatching `leader` with `Agent(…)` starts a **new instance with fresh context**: nothing is replayed, and it has no turns while the user thinks. What costs is length, because every turn re-reads the whole cached prefix; `run-build-loop` carries that argument.
 
-Three consequences, and they invert the intuition:
+So **do not avoid gates to save tokens**, and never let `--auto` suppress a `CONTINUE`: the flag removes the pause for the user, never the ending that keeps the cost down.
 
-| | |
-|---|---|
-| **Waiting at a gate costs nothing** | `leader` has **ended**. It is not blocked on a question — there are no turns while the user thinks. |
-| **Resuming costs a constant** | a re-dispatched leader starts from an almost empty context and re-reads the ledger and the plan. That is the whole cost, and it does not grow with how much work came before. |
-| **Length is the cost, not count** | every turn re-reads the **entire** cached prefix, and the prefix grows with each turn. A run's cache-read is therefore **quadratic in its turn count**: double the turns and it roughly quadruples; split one run into `k` shorter ones and it drops to about `1/k` of what it was. |
-
-So **do not avoid gates to save tokens** — a gate resets the context and is the cheapest thing in this loop.
-
-**`CONTINUE` is that reset without a human in it.** A gate does two things at once: it pauses for a person, and it ends the instance. A mode that removed both would let one leader run a whole build and pay quadratically for it. The status separates them — the pause is for the user, the ending is for the cost — so **`--auto` suppresses the pause and never the `CONTINUE`.** It is the mode where the status matters most, because it is the one with no gates left.
-
-The tier that pays most is whichever one has no boundary to end at. The controller has one — a gate ends it and it is re-dispatched. **The implementer does not**, which is why it carries a turn budget instead. Where a real figure is wanted, run `measure-token-spend` against an actual session rather than reasoning from a remembered one.
-
-**Batching answers is still right, for a smaller reason.** Each re-dispatch pays that constant again, so answering one question, re-dispatching, then answering the next pays it twice. When a return needs several answers — every question in a `NEEDS_CLARIFICATION`, every edit at a Gate — ask them one message at a time as the tools require, then **fold all the answers into the seed-spec and re-dispatch once.** A real saving, but a constant one against a quadratic: never trade a gate away to get it.
-
-This is orthogonal to the fan-out rule below: across *different* work items you host each gate as it arrives and never barrier; within *one* leader's return you batch the answers it asked for before re-dispatching.
+**Batch the answers within one return.** Each re-dispatch pays again for re-reading the ledger and the plan. When a return needs several answers — every question in a `NEEDS_CLARIFICATION`, every edit at a gate — collect them all, one question per message, then **fold them into the seed-spec and re-dispatch once.** Across *different* work items the rule is the opposite: host each gate as it arrives and never barrier.
 
 ### 6. Gate 3 — finish
 
@@ -251,10 +237,6 @@ Offer it once, in one line, and move on: it escalates the review that already ra
 ## Fan-out — several work items
 
 More than one work item runs the whole chain once per item, with the leaders concurrent. **Before the first Gate 0 of a run with N > 1, read [`references/fan-out.md`](references/fan-out.md)**: per-item state, sequential intakes with concurrent builds, returns handled as they arrive, every question prefixed with its work item, mandatory worktrees, and the ceiling of ten items. Nothing above changes for N > 1; that file says what only applies then.
-
-## Common mistakes
-
-The mistakes this skill has been seen to make, each with its correction, are in [`references/common-mistakes.md`](references/common-mistakes.md). Read it before hosting the first gate of a run.
 
 ## Verification
 
