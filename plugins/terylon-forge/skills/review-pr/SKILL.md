@@ -27,7 +27,7 @@ the surrounding code.
 
 ## Prerequisites
 
-- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps the `ado` MCP server with it. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
+- **An adapter enabled** — `terylon-ado` or `terylon-github`. The port registers no server of its own: the adapter supplies `forge-ops`, and on Azure DevOps its `connect` skill registers the `ado` MCP server. `resolve-forge` decides which one a run targets, and a missing adapter stops the run rather than being worked around.
 - The PR's repo cloned locally; current working directory is that clone (so `git diff` works against fetched refs).
 - **REQUIRED SUB-SKILL: `code-review`** (from `terylon-git`, loaded by name). This skill delegates review judgment to `code-review`; it handles only transport (PR URL → diff → review threads on the forge). `terylon-forge` declares `dependencies: ["terylon-git"]`, so the engine is always installed alongside it.
 
@@ -51,9 +51,9 @@ Skip with a chat message if any of:
 
 ### 3. Build the diff locally
 
-Follow the `build-pr-diff` recipe, **profile (a)**, in the adapter's `forge-ops` reference: merge-base `origin/<target>` `origin/<source>` for `$BASE`, the PR's normalised **`headSha`** for `$HEAD`, then `git diff --name-only $BASE..$HEAD`. Both forges report a head commit; only its field name differs, and the normalised key is why this line does not have to know which.
+Follow the `build-pr-diff` recipe, **profile (a)**, in the adapter's `forge-ops` reference: it gives `$BASE`, the merge base of the PR's target and its source, and `$HEAD`, the PR's normalised **`headSha`**; then `git diff --name-only $BASE..$HEAD`. Both forges report a head commit; only its field name differs, and the normalised key is why this line does not have to know which.
 
-Never use `git diff HEAD` — it picks up unrelated commits. Always merge-base of the PR's source/target branches.
+Never use `git diff HEAD` — it picks up unrelated commits.
 
 `<target>` and `<source>` are the PR's own **`targetBranch` / `sourceBranch`** — the normalised keys, already stripped of whatever ref prefix their forge uses — never a hard-coded branch name. If `targetBranch` is absent or does not resolve locally, detect the repo's default branch instead:
 
@@ -130,7 +130,9 @@ in prose underneath.
   single-spot patch, (b) the change is genuinely multi-file with no representative anchor
   location, or (c) the finding is an open design question with no committed fix yet.
 
-Before posting, Read the adapter's `forge-ops` reference and follow its `post-pr-thread` recipe for the exact request shape, anchor fields and status enums — that one recipe covers both the inline (anchored) and PR-wide shapes. Issue the `post-pr-thread` call yourself, with the tool that recipe names — never a tool name copied from here, which is exactly how a server upgrade breaks nine files at once.
+**Decide on the first pass.** No operation moves an anchor: promoting a PR-wide thread to inline means closing it and opening another, and the closed one stays on the PR as clutter.
+
+Before posting, Read the adapter's `forge-ops` reference and follow its `post-pr-thread` recipe for the exact request shape, anchor fields and status enums — that one recipe covers both the inline (anchored) and PR-wide shapes. Issue the `post-pr-thread` call yourself, with the tool that recipe names — never a tool name copied from here.
 
 ## Comment formatting (mandatory)
 
@@ -147,7 +149,7 @@ Every comment body:
 *🤖 Generated with [Claude Code](https://claude.ai/code) — review-pr@<plugin-version> · <model> / <effort>*
 ```
 
-`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (parse the `version` field once at the start of the run). `<model>` is the model the run executes under (e.g. `opus-4.8`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
+`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (parse the `version` field once at the start of the run). `<model>` is the model the run executes under (e.g. `opus-5.6`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
 
 ## Chat summary format (default + --dry-run)
 
@@ -165,25 +167,6 @@ Found <N> issues (confidence ≥80):
 
 Then: `Reply "push" to post these to the PR, or tell me which to skip.`
 
-## Common mistakes
-
-- Writing the comment's file path in the shape the *other* forge wants — one requires a leading `/` and rejects the request without it, the other requires its absence. `forge-ops` states which
-  (returns 200 but creates a non-inline thread).
-- Mismatched indentation in the suggestion block — preview shows wrong replacement, author rejects.
-- Skipping the second eligibility check — posting on a just-completed PR creates noise.
-- `git diff HEAD..origin/<branch>` picks up unrelated base-branch commits. Always use `git merge-base`.
-- Hard-coding a base branch name. The base is the PR's own `targetBranch`; where no PR metadata is available, detect it via `git symbolic-ref --short refs/remotes/origin/HEAD`.
-- Re-running the skill on a PR you already reviewed will spam threads. The eligibility check
-  prevents this — do not bypass it.
-- The `update-thread-status` operation cannot move an anchor. A PR-wide
-  thread cannot be promoted to inline — you have to close it and create a new inline thread,
-  which leaves the closed PR-wide as visible clutter on the PR. Commit to inline-vs-PR-wide
-  on the first pass; do not post PR-wide "to be safe" with a plan to demote later.
-
 ## Verification
 
-> The `<PR-URL>` / `<id>` below are **placeholders** — substitute any open PR in a repo you have cloned locally. This is an illustrative example, not a fixed test target.
-
-1. `/review-pr <PR-URL> --dry-run` from a local clone of the PR's repo. Expect: a chat summary of findings (confidence ≥80) and **no** comments posted to the PR (its thread count is unchanged).
-2. Re-run without `--dry-run`. Expect: the same summary, a confirmation prompt, then on `push` a `post-pr-thread` call carrying a `` ```suggestion `` block for a line-scoped finding.
-3. Confirm with the `list-threads` operation for `<id>`: the new thread comes back anchored to the file and span you intended.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

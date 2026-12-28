@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 //
 // Report whether this environment can reach Azure DevOps through the remote MCP server, and name
-// what is missing when it cannot (#332).
+// what is missing when it cannot.
 //
 // WHAT IT CHECKS. The four variables — the organisation and project every call carries, the client
 // and tenant ids the server is registered with — and whether the user-scope server `ado` is registered
 // exactly as they say. It makes no network call: whether the owner has signed in is what /mcp shows
 // (`ado` connected, or "Needs authentication"), and an OAuth token is nothing a script should read.
 //
-// IT NEVER WRITES AND NEVER PRINTS AN ID. AGENTS.md states the rule for this repository's drivers:
-// name what is missing and refuse. `connect` is the one script that registers anything.
+// IT NEVER WRITES AND NEVER PRINTS AN ID. It names what is missing and refuses; `connect` is the one
+// script that registers anything.
 
 "use strict";
 

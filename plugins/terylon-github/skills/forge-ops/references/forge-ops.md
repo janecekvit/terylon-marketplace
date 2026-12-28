@@ -12,8 +12,8 @@ Its sibling is `terylon-ado:forge-ops`, the same catalog against Azure DevOps. *
 
 It owns no judgment. The following always stay in the calling skill:
 
-- **Footer and version resolution** — the caller stamps its own footer from its own `plugin.json` (§12).
-- **Eligibility *decisions*** — this file returns raw flags; the caller decides the draft policy, the ownership gate and the prior-run branch (§10).
+- **Footer and version resolution** — the caller stamps its own footer from its own `plugin.json` (§11).
+- **Eligibility *decisions*** — this file returns raw flags; the caller decides the draft policy, the ownership gate and the prior-run branch (§9).
 - **Thread classification** — mechanical versus inline-text versus conceptual is caller-owned.
 - **All generation** — descriptions, findings, stories, tone.
 
@@ -105,7 +105,7 @@ gh pr view "$PR" --repo "$OWNER/$REPO" \
 
 ### `eligibility-check`
 
-- **Out:** the **normalised verdict** below, plus the raw flags it was derived from. **Decisions stay caller-side** (§10).
+- **Out:** the **normalised verdict** below, plus the raw flags it was derived from. **Decisions stay caller-side** (§9).
 
 **The normalised verdict is what a transport reads.** There is no `status` key here — a transport carrying Azure DevOps' vocabulary finds nothing and passes everything, and the gate fails **open**.
 
@@ -192,8 +192,7 @@ gh pr comment "$PR" --repo "$OWNER/$REPO" --body-file thread.md
 
 The absence of the anchor is what makes it PR-wide; there is no separate mode.
 
-**GitHub appends a trailing newline to every body it stores.** Measured: 1447 UTF-16 units written through `--body-file`, 1448 read back, the difference being one `
-` at the end and nothing else — every backtick, quote, `$VARIABLE`, em dash and emoji survived byte for byte. It matters only for idempotence: a skill comparing what it sent against what is stored finds a difference on every run and rewrites a field nothing changed. **Normalise the trailing newline on both sides before comparing.**
+**GitHub appends a trailing newline to every body it stores.** Measured: 1447 UTF-16 units written through `--body-file`, 1448 read back, the difference being one `\n` at the end and nothing else — every backtick, quote, `$VARIABLE`, em dash and emoji survived byte for byte. It matters only for idempotence: a skill comparing what it sent against what is stored finds a difference on every run and rewrites a field nothing changed. **Normalise the trailing newline on both sides before comparing.**
 
 **Pass bodies through `--body-file` or a file-valued field (`-F body=@<path>`), never inline.** A finding contains backticks, quotes and newlines, and shell quoting will eventually eat one of them — and the body of a review finding embeds reviewed source, so what it eats is somebody's code.
 
@@ -274,7 +273,7 @@ gh issue view "$ISSUE" --repo "$OWNER/$REPO" \
 gh api "repos/$OWNER/$REPO/issues/$ISSUE/sub_issues" --jq '.[] | {id: .number, title, description: .body}'
 ```
 
-**Everything is in `body`**; the keys above are read out of it. `acceptanceCriteria` is the `## Acceptance criteria` section up to the next heading of the same level or the footer, `description` is what stands above it, and `footer` is the trailing block that carries the sentinel (§11). `children` come from the sub-issue list, `type` from the labels.
+**Everything is in `body`**; the keys above are read out of it. `acceptanceCriteria` is the `## Acceptance criteria` section up to the next heading of the same level or the footer, `description` is what stands above it, and `footer` is the trailing block that carries the sentinel (§10). `children` come from the sub-issue list, `type` from the labels.
 
 ### `build-pr-diff`
 
@@ -285,20 +284,13 @@ The commands are git and therefore forge-agnostic; what differs is **which refs 
 Diffs the pull request as the server sees it, from the merge base to the pull request's own head:
 
 ```bash
-SOURCE=$(gh pr view "$PR" --repo "$OWNER/$REPO" --json headRefName --jq .headRefName)
 TARGET=$(gh pr view "$PR" --repo "$OWNER/$REPO" --json baseRefName --jq .baseRefName)
 HEAD_SHA=$(gh pr view "$PR" --repo "$OWNER/$REPO" --json headRefOid  --jq .headRefOid)   # reported as the normalised headSha
 
-# Take the merge-base against the HEAD SHA, never against origin/<source>.
-# GitHub deletes the source branch on merge by default, so `git fetch origin <source>`
-# fails on any merged pull request and the merge-base then runs against a stale
-# tracking ref — measured: fetch reported "couldn't find remote ref" and the diff
-# was still produced, from whatever that ref last pointed at.
-git fetch origin "$TARGET"
+# Fetch the pull request's own ref, never origin/<source>: GitHub deletes the source branch on merge by
+# default, and a stale tracking ref would still produce a diff, of the wrong tree.
+git fetch origin "$TARGET" "refs/pull/$PR/head"
 BASE=$(git merge-base "origin/$TARGET" "$HEAD_SHA")
-
-git fetch origin "$SOURCE" "$TARGET"
-BASE=$(git merge-base "origin/$TARGET" "origin/$SOURCE")
 git diff --name-only "$BASE".."$HEAD_SHA"
 ```
 
@@ -320,7 +312,7 @@ git diff --stat "$BASE_SHA"..HEAD
 
 The `--no-prefix --unified=100000 --minimal` flags are load-bearing.
 
-Both are two-dot, the author view. **Never `git diff HEAD`** — it picks up unrelated local commits. The three-dot reviewer view stays inside the `code-review` engine in `terylon-git`.
+**Never `git diff HEAD`** — it picks up unrelated local commits. The `code-review` engine in `terylon-git` builds its own `A...B` diff, which is neither of these profiles.
 
 ### `create-work-item`
 
@@ -373,7 +365,7 @@ gh api "repos/$OWNER/$REPO/issues/$PARENT/sub_issues" -F sub_issue_id="$CHILD_ID
 gh api "repos/$OWNER/$REPO/issues/$PARENT/sub_issues" --jq '.[].number'
 ```
 
-**Confirmed live on 2026-10-05**, on the marketplace's own public repository (#273): `create-user-story` created a story and linked it under a Feature with exactly the two calls above — the database id read with `--jq .id`, sent typed with `-F` — and the parent read back listed the child; `issues/{n}/parent` on the child named the Feature. The POST answers with the **parent** issue, so `--jq .number` on it prints the parent's number, not the child's. The fixture in `tests/forge-port/` still guards the call shape offline, against a stand-in `gh` that refuses a string id and a number passed as an id.
+**Confirmed live on 2026-10-05**, on the marketplace's own public repository: a story linked under a Feature with exactly these two calls, and the parent read back listed it. The POST answers with the **parent** issue, so `--jq .number` on it prints the parent's number, not the child's. The fixture in `tests/forge-port/` still guards the call shape offline, against a stand-in `gh` that refuses a string id and a number passed as an id.
 
 **When the link cannot be made, the parent is a declared difference rather than a silent loss.** A repository whose host does not offer sub-issues refuses the call. The caller then reports the item as **created and not linked**, names the parent it was asked for, and does not record the relation anywhere else — a `Parent: #N` line in the body would be a second location that nothing reads and that drifts from the relation the moment someone sets it by hand.
 
@@ -613,18 +605,7 @@ Azure DevOps has a field for each of these; GitHub has a body and some labels. *
 
 ---
 
-## 9. Reviewers and auto-merge
-
-```bash
-gh pr edit "$PR" --repo "$OWNER/$REPO" --add-reviewer "$LOGIN"
-gh pr merge "$PR" --repo "$OWNER/$REPO" --auto --squash
-```
-
-**Adding a reviewer notifies them immediately and there is no unsend**, so the caller confirms it even under `--auto`. **`--auto` on a mergeable pull request merges it now**, so it is a merge and not scheduling; it needs its own typed confirmation and is never taken automatically.
-
----
-
-## 10. Eligibility — two phases
+## 9. Eligibility — two phases
 
 - **Phase 1, before any read:** fetch metadata; the caller evaluates its skip rules against `state`, `isDraft` and `author.login`.
 - **Phase 2, immediately before any write:** re-fetch. A pull request merged during the analysis must not be written to. Read-only callers are exempt from the second half.
@@ -633,7 +614,7 @@ Call `detect-prior-run` **before** phase 1, so a prior post is part of the same 
 
 ---
 
-## 11. Prior-run detection
+## 10. Prior-run detection
 
 The sentinel is the version-less substring `Generated with [Claude Code]`. Match the substring, never the whole footer — everything after that prefix varies per run.
 
@@ -641,25 +622,13 @@ Search both surfaces (§4, `detect-prior-run`). On an issue, search its comments
 
 ---
 
-## 12. Footer contract
+## 11. Footer contract
 
 **This file never stamps a footer.** The calling skill assembles it from its **own** `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` plus its own name, and passes finished content into the write:
 
 ```
 ---
-*🤖 Generated with [Claude Code](https://claude.ai/code) — <skill-name>@<plugin-version>*
+*🤖 Generated with [Claude Code](https://claude.ai/code) — <skill-name>@<plugin-version> · <model> / <effort>*
 ```
 
-Never substitute a concrete version here: a caller could copy the example verbatim and stamp the wrong identity.
-
----
-
-## 13. Consumer index
-
-Every caller that delegates its GitHub recipes to this file loads it **by name**, plugin-qualified as `terylon-github:forge-ops` once `resolve-forge` has returned `github`:
-
-- `create-pr`, `review-pr`, `write-pr-description`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist` and the `pr-reviewer` agent, all in `terylon-forge`.
-- `create-user-story` and `create-feature` in `terylon-product`; `create-feature` is the one consumer of `attach-work-item-file`.
-- `develop` in `terylon-dev`.
-
-Each issues its own `gh` invocations following these recipes; delegation centralises the **knowledge**, not the calls.
+The last segment is left out when `CLAUDE_EFFORT` is unset. Never substitute a concrete version here: a caller could copy the example verbatim and stamp the wrong identity.

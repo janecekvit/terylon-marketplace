@@ -36,8 +36,6 @@ A transcript writes a single API response as **several `assistant` records** —
 
 This reader groups records by `message.id` and counts each group once: `cache_read_input_tokens` and `cache_creation_input_tokens` are identical across a group so one is taken, and `output_tokens` grows across the group so the maximum is.
 
-**It did not always do this, and the figures it produced before were wrong by roughly a factor of two.** Worse, the factor was uneven — it scales with how many blocks a response carries, so a thinking-heavy agent inflated more than a mechanical one and the *ranking* was wrong, not merely the magnitude. Re-measuring one archived session: 16 441 400 OET as reported against 7 220 952 true, with per-agent factors from 1.91x to 2.89x.
-
 The grouping lives in `shared/transcript.js`, shared with the `SubagentStop` hook so the two cannot answer it differently.
 
 ## OET — the derived quantity, beside the raw ones
@@ -58,7 +56,7 @@ The weights live in `shared/weights.json` at the plugin root, as **ratios betwee
 |---|---|
 | by tier | how much of the run was the main thread and how much was fanned out |
 | by agent type | which kind of agent the run spent itself on |
-| costliest individual runs | whether a type's total is many even runs or one runaway — the per-type table cannot tell them apart, and in a measured session that was the question that mattered |
+| costliest individual runs | whether a type's total is many even runs or one runaway — the per-type table cannot tell them apart |
 
 ## Continuous collection, without being invoked
 
@@ -75,7 +73,7 @@ Two different quantities both get called "tokens", and they must **never appear 
 | Per-agent transcript `message.usage` | the tokens the model actually billed | **this — the measurement** |
 | `<task-notification>` `subagent_tokens` | a harness composite nobody has defined | orientation only, never a total |
 
-`subagent_tokens` is **not** an output count. In a measured session the notification's largest single agent exceeded the real output of **every** transcript, by a wide margin, so the two quantities cannot be reconciled under any interpretation. It also **omits the main thread entirely** — which was **a third of all output** when measured. An optimisation aimed at the notification numbers is aimed at a quantity nobody has defined.
+`subagent_tokens` is **not** an output count, it cannot be reconciled with the transcripts, and it **omits the main thread entirely**. An optimisation aimed at the notification numbers is aimed at a quantity nobody has defined.
 
 ## Where the transcripts live
 
@@ -108,6 +106,4 @@ In the main JSONL every record is `isSidechain: false`, so subagents never doubl
 
 ## Verification
 
-- **Unit tests:** `node --test "plugins/terylon-core/skills/measure-token-spend/scripts/measure-token-spend.test.js"` — pass the test **file**, not the directory (`node --test <dir>/` tries to execute the directory as a module and fails). A fixture session with a known layout asserts the per-tier and per-type totals, that non-assistant records are excluded, that argument parsing nulls a trailing flag, and that a truncated line is skipped rather than fatal. It further asserts the OET weighting per bucket and per model, that an unknown model falls back to a finite default rather than `NaN`, that an unreadable weights file degrades to the documented defaults rather than to zero, that the costliest-runs table orders by OET and not by output, and that the raw sums are unchanged by the addition.
-- **Hook tests:** `node --test "plugins/terylon-core/hooks/record-agent-spend.test.js"` — asserts the hook exits 0 with no stdout on malformed and empty input, appends one event per subagent, records only what is new on a second run, and rewinds a partial trailing line so it is counted once and whole.
-- **Real session:** run with `--project <slug>` and confirm the main-thread and subagent tiers are both non-zero on a run that fanned out, and that re-running yields the same numbers.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

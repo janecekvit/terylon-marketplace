@@ -39,6 +39,8 @@ First hit wins. **There is no default and no guess.**
 
 **A URL outranks the environment variable on purpose.** Reviewing a GitHub pull request from a checkout of an Azure DevOps repository is an ordinary thing to do, and the URL is the more specific statement of intent.
 
+**Resolve per item.** Several items in one run may name different forges.
+
 The environment variable is the reason this skill holds `Bash(node *)`: `Bash(git *)` covers `git remote get-url` and nothing else, and **nothing in `Read` / `Grep` / `Glob` can read an environment variable at all**. One node invocation reads the variable and the remote together, which is narrower than the shell form it replaces:
 
 ```bash
@@ -68,7 +70,7 @@ An empty result is step 4: stop and ask. The variable outranks the remote; a pas
 
 ## When the adapter is missing
 
-`terylon-forge` declares **no adapter**, and must not: declaring one would install an Azure DevOps MCP server in a GitHub repository, which is the whole reason the port exists.
+`terylon-forge` declares **no adapter**, and must not: declaring one would install one platform's mechanics in every repository hosted on the other, which is the whole reason the port exists.
 
 So a transport can resolve a forge and still find no engine. **Say so and stop.**
 
@@ -85,21 +87,6 @@ So a transport can resolve a forge and still find no engine. **Say so and stop.*
 
 Say which forge you resolved and from what, in one line, before the first operation: `Forge: github (from the git remote).` A wrong resolution is cheap to correct at that point and expensive afterwards, because everything downstream is addressed to the wrong platform.
 
-## Common mistakes
-
-- **Defaulting to `ado` because this marketplace grew up there.** There is no default. Step 4 is to stop.
-- **Reading the environment variable before the URL.** A pasted URL is the more specific statement.
-- **Loading `forge-ops` by bare name with both adapters enabled.** Qualify it.
-- **Falling back to the other adapter** when the resolved one is missing. That silently targets the wrong platform with the right-looking output.
-- **Resolving once and assuming it holds for a second item.** Several items in one run may name different forges; resolve per item.
-
 ## Verification
 
-1. In an Azure DevOps checkout with `TERYLON_FORGE` unset, the skill returns `ado` and names the remote as the source.
-2. In a GitHub checkout with `TERYLON_FORGE` unset, it returns `github`.
-3. With `TERYLON_FORGE=github` in an Azure DevOps checkout, it returns `github` — the variable outranks the remote.
-4. Given a `github.com` pull request URL in an Azure DevOps checkout with `TERYLON_FORGE=ado`, it returns `github` — the URL outranks both.
-5. With no remote and no variable, it stops and asks, naming all three sources it tried.
-6. With the forge resolved but its adapter not installed, it stops, names the plugin to enable, and issues no platform call.
-7. With `terylon-ado` enabled but the `ado` server unreachable, it stops, says the server is unreachable, and issues no platform call.
-8. With both adapters enabled, the engine is addressed plugin-qualified.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

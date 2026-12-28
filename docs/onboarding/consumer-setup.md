@@ -37,7 +37,7 @@ On GitHub, swap `terylon-ado@terylon` for `terylon-github@terylon`.
 
 ## Why two keys
 
-`terylon-forge` carries the pull request workflow written against an operation catalog, and **declares no adapter on purpose**. Declaring one would install an Azure DevOps MCP server in every GitHub repository. So the consumer names the adapter, and the port arrives as its dependency.
+`terylon-forge` carries the pull request workflow written against an operation catalog, and **declares no adapter on purpose**. Declaring one would install one platform's mechanics in every repository hosted on the other. So the consumer names the adapter, and the port arrives as its dependency.
 
 ```
 enable: terylon-dev@terylon        ──▶ pulls terylon-forge, terylon-git, terylon-core

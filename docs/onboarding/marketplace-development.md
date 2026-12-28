@@ -47,7 +47,7 @@ Keep the `.git` suffix: `marketplace add` records a github.com URL with it appen
         │
   bump plugins/<slug>/.claude-plugin/plugin.json#version
         │
-  commit + push the branch          (consent per commit; the guard blocks main)
+  commit + push the branch          (the guard blocks main)
         │
   /plugin marketplace update        in the repository testing it
         │

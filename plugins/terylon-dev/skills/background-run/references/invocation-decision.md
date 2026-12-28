@@ -1,6 +1,6 @@
 # How `background-run` is invoked, and why
 
-This document was written **before** `SKILL.md` existed, and the commit order in this branch is the evidence. The `description` field is the whole of a skill's triggering behaviour, so what it must match is a decision to make deliberately rather than a shape to arrive at after the prose is already written.
+The `description` field is the whole of a skill's triggering behaviour, so what it must match is a decision made deliberately.
 
 ## The decision
 
@@ -19,7 +19,7 @@ The line is drawn between **who does the work**, not between **how much work the
 
 ## Why not slash-command only
 
-A slash command is something the operator has to remember to type. The story this skill comes from says the discipline is *"an instruction the operator has to remember to give"* — and a skill reachable only by name has moved the remembering rather than removed it. The operator who forgets to say *commit as you go* is the same operator who forgets to type `/background-run`.
+A slash command is something the operator has to remember to type, so a skill reachable only by name moves the remembering rather than removes it. The operator who forgets to say *commit as you go* is the same operator who forgets to type `/background-run`.
 
 There is also a house rule in the way. `plugins/CLAUDE.md` and `.claude/rules/markdown.md` both forbid `disable-model-invocation`, and that flag is the only way to make a skill *exclusively* a slash command. Slash-command-only was not on the table without breaking a marketplace-wide convention, and it should not have been.
 
@@ -46,7 +46,7 @@ This is the load-bearing half of the decision.
 
 A length trigger fails in the dangerous direction. "Write me a thorough primer on compiler construction" is long work, and the right answer to it is for the session to write the primer — not to silently hand it to an unsupervised agent in a worktree the operator has not been told about yet. Length is a property of the *work*; dispatching is a property of the *request*.
 
-The story's fourth acceptance criterion asks that the description *"triggers on the cases the invocation decision named, and not on short work"*. The line drawn here is stricter than that: it does not trigger on **long** work either, unless the operator asked for the work to leave the session. Short work is the easy half; long work done in the session is the half that a length-based trigger would have got wrong.
+The description does not trigger on **long** work either, unless the operator asked for the work to leave the session. Short work is the easy half; long work done in the session is the half a length-based trigger would get wrong.
 
 ## What the description must therefore contain
 
@@ -60,16 +60,15 @@ Everything else — the mechanics, the report shape, the three things that will 
 
 There is a second mechanism available and it is genuinely stronger, so the choice against it needs stating rather than assuming.
 
-`homelab/services/claude-agent/hooks/commit-as-you-go.js` in the Terylon repository is a `PostToolUse` hook that commits after every `Edit` / `Write` / `NotebookEdit` inside a **dispatched worker container**. It runs outside the permission system, so the agent cannot decline it. A `claude --bg` dispatch could carry the same thing: `--settings` accepts a JSON string, and a hook path resolved from `${CLAUDE_PLUGIN_ROOT}` would land in the dispatched session.
+A `PostToolUse` hook that commits after every `Edit` / `Write` / `NotebookEdit` runs outside the permission system, so the agent cannot decline it. A `claude --bg` dispatch could carry one: `--settings` accepts a JSON string.
 
-It is still the wrong instrument here, for three reasons:
+It is still the wrong instrument here, for two reasons:
 
 | | A prompt instruction (chosen) | An injected `PostToolUse` hook |
 |---|---|---|
 | Unit of loss | **one step**, as the prompt defines a step | one file write — a step can be committed half-finished |
 | Survives the run | yes — the prompt is kept verbatim in `~/.claude/jobs/<id>/state.json` as `intent`, so what was asked is readable years later | no — a hook leaves commits, but nothing recording that the discipline was in force |
-| Who it is for | the operator's own session, where `git commit` is already permitted | a worker whose allow list carries no `git commit` at all, so the model **cannot** commit and something else must |
 
-The third row is why the hook exists in the worker and does not need to exist here: the worker's `claude-settings.json` deliberately allows `Bash(git add *)` and no commit, and a hook is the only way to commit without widening that. The operator's session has no such restriction, so the weaker mechanism is sufficient and the stronger one buys a smaller unit of loss at the cost of an unreadable record.
+The operator's session may already commit, so the weaker mechanism is sufficient, and the stronger one buys a smaller unit of loss at the cost of an unreadable record.
 
 **The hook remains the escalation if the prompt turns out to be ignored**, and whether it is ignored is measurable: count the commits on the run's branch against the steps the prompt named. A run that produced one commit for twelve steps is the signal to switch mechanisms, not a reason to reword the prompt again.

@@ -24,8 +24,6 @@ run-ui-flows --claim=<the claim to check> --app=<how to reach it> [--probe] [--f
 - `--probe` — answer the capability question and stop. No flow, no install, no server start.
 - `--fixtures` — where screenshots and traces go. Never inside the repository under test.
 
-Loaded by name by `verify-test-plan`; not a user command.
-
 ## Prerequisites
 
 - **Playwright MCP server** (`@playwright/mcp`) — enabled per-session or per-project; this skill does not install or configure the server itself.
@@ -96,20 +94,6 @@ repoUnchanged: <true|false>
 
 > **`outcome` is `matched` / `diverged` / `blocked`, never pass or fail.** What was on screen is an observation; whether that satisfies the claim is a judgment, and the judgment is `verify-test-plan`'s. `observed` carries what was actually there, so the engine can disagree with the reading.
 
-## Common mistakes
-
-- **Driving before probing.** A failed run and an unavailable capability are different findings; starting first destroys the distinction.
-- **Treating a missing browser as nothing to report.** The claim goes unchecked, and an unreported gap reads as a pass.
-- **Leaving the browser or the dev server running.** The next run inherits a dirty machine and the results stop being reproducible.
-- **Returning pass/fail.** The observation is this skill's; the verdict is not.
-- **Re-implementing a flow an existing spec already covers.** Running the spec is stronger evidence and cheaper; that routing belongs to the engine.
-- **Writing screenshots into the repository under test.** Artifacts belong in the fixtures directory.
-
 ## Verification
 
-1. **No capability:** in a session with no Playwright server, the skill returns `available: false` with `missing` and `wouldNeed` filled in, and no browser, install, or server start occurs.
-2. **Probe mode:** `--probe` returns the capability answer and performs no flow.
-3. **Announcement:** when a dev server is started, the side-effect block names it and its port before it starts.
-4. **Nothing left running:** after a run, `leaves:` reads `none`, and no browser or server from this run survives.
-5. **Vocabulary:** every `flows[].outcome` is `matched`, `diverged`, or `blocked` — no pass, fail, or tick appears in the report.
-6. **Repository untouched:** `git status --porcelain` before and after are identical; artifacts are under the fixtures directory.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

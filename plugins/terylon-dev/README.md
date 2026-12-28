@@ -70,9 +70,9 @@ The `<repo-local specialist>` branches are **not part of this plugin**. A target
 - **`write-plan`** — the implementation plan's format: header, global constraints, file map, task shape with interfaces, the no-placeholder rules and the self-review. Written for an implementer who sees only their own task. `planner` emits its artifacts in this format.
 - **`run-build-loop`** — the controller's mechanics for executing a plan: the ledger that survives a compaction, the pre-flight scan before the first task, the bounded fix rounds with their model escalation, and how to pick a tier per role. `leader` runs it rather than hand-rolling a per-task loop.
 
-- **`background-run`** — hands a long piece of work to a background agent and **writes the commit-after-every-step discipline into the prompt it dispatches**, so an interruption costs one step rather than the run. It reports the session id, the worktree and the branch, because `claude --bg` prints none of the last three. It stands outside the `develop` chain: it dispatches a session, not a persona, and nothing in the pipeline calls it.
+- **`background-run`** — hands a long piece of work to a background agent and **writes the commit-after-every-step discipline into the prompt it dispatches**, so an interruption costs one step rather than the run. It reports the session id, the worktree and the branch, because `claude --bg` prints neither of the last two. It stands outside the `develop` chain: it dispatches a session, not a persona, and nothing in the pipeline calls it.
 
-`write-plan` and `run-build-loop` shipped in `terylon-core` until it moved them out. They moved here because nothing outside this plugin consumes them, and the root installs for everyone. `background-run` is here for the same reason and not because it belongs to the pipeline: it exercises git and `claude --bg` and nothing else, so `terylon-git` could host it — but `terylon-git` installs for every consumer of every plugin, and the operator's own session is the only audience that wants this.
+`write-plan` and `run-build-loop` live here because nothing outside this plugin consumes them. `background-run` is here for the same reason and not because it belongs to the pipeline: it exercises git and `claude --bg` and nothing else, so `terylon-git` could host it — but `terylon-git` installs for every consumer of every plugin, and the operator's own session is the only audience that wants this.
 
 **Agents:**
 
@@ -88,8 +88,6 @@ Every persona here is **generic by design** — that is what lets the same pipel
 ## Reuse
 
 The plugin is deliberately thin. Isolation goes through `create-workspace` and finishing through `finish-branch`, both from `terylon-git`; the pull request is opened by `create-pr` from `terylon-forge`, which fills its own description — this plugin issues no ADO recipe of its own at Gate 3. The built-in one-shot agents `Explore` and `Plan` do the grounding and the architecture draft. Only the orchestration, the personas, the plan format and the build loop are its own.
-
-It used to reuse six skills from the `superpowers` plugin. Three were replaced by shorter equivalents here; the other three turned out to be carried in full by the personas themselves, so they were dropped rather than rewritten. `terylon-dev` no longer requires the `claude-plugins-official` marketplace.
 
 ## Dependencies
 

@@ -56,8 +56,8 @@ A review that returns findings starts a fix round. **Five rounds, and the escala
 
 | Round | Who fixes |
 |---|---|
-| 1-3 | resume the same implementer |
-| 4-5 | a **fresh** implementer, on a model at least one tier above the one that got stuck |
+| 1-3 | a fresh implementer on the same tier, briefed with the findings and the path to the task's report |
+| 4-5 | a fresh implementer on a model at least one tier above the one that got stuck |
 
 Each round is followed by a **scoped re-review** of the fix diff only — not a re-review of the whole task.
 
@@ -118,7 +118,7 @@ A controller that ends and is re-dispatched starts a **new instance with fresh c
   RE-READS on every turn.
 ```
 
-**Measure rather than reason from an example.** `measure-token-spend` reports a run's actual per-tier split; where a figure is needed, take it from there. No worked number is kept in this file, deliberately — the one that used to be here outlived the run it came from and aimed the loop at the wrong tier for as long as it survived.
+**Measure rather than reason from an example.** `measure-token-spend` reports a run's actual per-tier split; where a figure is needed, take it from there. No worked number is kept in this file, deliberately: it would outlive the run it came from.
 
 ## Dispatch hygiene
 

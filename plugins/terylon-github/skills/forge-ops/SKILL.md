@@ -22,20 +22,9 @@ The single source of truth for the recipes is:
 ${CLAUDE_SKILL_DIR}/references/forge-ops.md
 ```
 
-## Why the CLI and not an MCP server
-
-| | `gh` CLI | GitHub MCP server |
-|---|---|---|
-| Install | already present on both platforms this repo supports | Docker image, or a hosted endpoint |
-| Credentials | whatever `gh auth login` established | a personal access token in configuration |
-| Context cost | none until a command runs | every tool schema, every session |
-| Coverage | `gh api` reaches anything the REST and GraphQL APIs expose | the tools the server chose to expose |
-
-The adapter therefore **registers no MCP server at all**, and a repository that enables it pays nothing for the ones it does not use.
-
 ## Prerequisites
 
-- **`gh`**, authenticated (`gh auth login`). Verified working at 2.92.0.
+- **`gh`**, authenticated (`gh auth login`). Verified working at 2.92.0. The adapter registers no MCP server.
 - A local clone, so the diff recipes have something to diff.
 
 **Check authentication before the first write, not after.** `gh auth status` costs one call and turns an authorization failure halfway through a posting sequence into a refusal before anything is written.
@@ -107,12 +96,4 @@ These are where the two bodies genuinely differ. The port declares the differenc
 
 ## Verification
 
-1. `gh auth status` succeeds before any write is attempted.
-2. `fetch-pr-metadata` on a real pull request returns `state`, `isDraft` and `author.login`, and the values drive the eligibility decision in the caller rather than here.
-3. `post-pr-thread` with a path and a line creates an **inline** review comment on the right side; the same call without them creates a PR-wide comment.
-4. `reply-to-thread` attaches to the existing thread rather than starting a second one.
-5. `update-pr-description` replaces only the caller's marked region; content outside it survives.
-6. `create-work-item` produces an issue whose body carries the acceptance-criteria section as a markdown task list. The recipes as written are exercised against a stand-in `gh` by `node --test tests/forge-port/forge-port.test.js` in the marketplace repository, and were confirmed live on 2026-10-05 against the marketplace's own GitHub repository: the story's criteria landed as an interactive task list under `## Acceptance criteria`.
-7. `link-work-item-parent` establishes the sub-issue relation, and it is verified by reading the parent back rather than from the create response.
-8. `attach-work-item-file` writes one comment opened by the file's marker, and a second run replaces it rather than adding another — exercised against the stand-in `gh` by the same test file.
-9. `build-pr-diff` produces the same output as the Azure DevOps body for the same branch — it is git, and nothing about it is forge-specific.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

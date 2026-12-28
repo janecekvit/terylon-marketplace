@@ -2,13 +2,13 @@
 
 Claude Code plugin marketplace distributed into product repositories through `extraKnownMarketplaces`. **Public on GitHub** (`janecekvit/terylon-marketplace`, Apache-2.0), its only home: code, issues, pull requests and releases live there, and consumers install from there. See *GitHub* below.
 
-@README.md
+How a consumer installs and uses it: [`README.md`](./README.md).
 
 ## Structure
 
 ```
 /.claude-plugin/marketplace.json   root manifest
-/LICENSE                           Apache-2.0, the canonical text (MIT until 2026-10-12) — every plugin manifest says "license": "Apache-2.0"
+/LICENSE                           Apache-2.0, the canonical text — every plugin manifest says "license": "Apache-2.0"
 /NOTICE                            the copyright notice Apache-2.0 carries: Terylon Marketplace, copyright the operator
 /SECURITY.md                       how to report a vulnerability — GitHub private vulnerability reporting
 /CONTRIBUTING.md                   how a change is made: an issue first, a branch, one PR per issue, squash merge
@@ -63,17 +63,15 @@ terylon-core                      the root — shared conventions + measurement;
 terylon-os                        Terylon itself, the agentic OS extension: /mcp + one skill per prompt + lead; no dependencies
 ```
 
-**`terylon-os` stands outside the chain** (#332): it is the owner's product, not a role in the development workflow, and it needs nothing below it. It was `terylon` until the operator renamed it on 2026-10-12 — `terylon@terylon` collided with the marketplace's name, and every other plugin is `terylon-<area>`; its server is still named `terylon`, so its tools are `mcp__plugin_terylon-os_terylon__*`.
+**`terylon-os` stands outside the chain**: it is the owner's product, not a role in the development workflow, and it needs nothing below it. Its server is named `terylon`, so its tools are `mcp__plugin_terylon-os_terylon__*`.
 
 `terylon-dev` declares `terylon-git` directly as well as through `terylon-forge`, because its `leader` dispatches `code-reviewer` whether or not a forge is in play. `terylon-dev` and `terylon-test` declare `terylon-core` directly for the same reason: both invoke `measure-token-spend`, which has nothing to do with git or a forge.
 
-**A consumer enables two keys: a role plugin and an adapter.** Nothing declares an adapter — the port ships none on purpose, because declaring one would install an Azure DevOps MCP server in every GitHub repository. `terylon-forge` **replaced `terylon-devops`**, splitting it along that seam: the portable transports became the port, the ADO mechanics became `terylon-ado`, and `ado-mcp` became `forge-ops`. See the *Migrating* note in `plugins/terylon-forge/README.md`.
+**A consumer enables two keys: a role plugin and an adapter.** Nothing declares an adapter — the port ships none on purpose, because declaring one would install one platform's mechanics in every repository hosted on the other. A consumer who still enables a plugin that no longer exists follows `docs/onboarding/migrating.md`.
 
 `terylon-core` is the **root every other plugin sits on**, and it carries only what all of them may need: `delegate-to-repo-agents` (the capability test a persona applies before dispatching an agent the target repository ships) and `measure-token-spend`, plus a `SubagentStop` hook that records per-agent spend as a run proceeds without anything having to invoke it. It can still be enabled alone for the measurement.
 
-**`terylon-core` replaced `terylon-metrics`, which no longer exists.** A consumer enabling `terylon-metrics@terylon` renames the key to `terylon-core@terylon`; skills are addressed by name, so nothing that loaded `measure-token-spend` changes.
-
-**`superpowers` is no longer a dependency.** The six skills `terylon-dev` used from it are gone: three were replaced by shorter equivalents (`write-plan` and `run-build-loop`, now in `terylon-dev`; `finish-branch` in `terylon-git`), and three were dropped because the personas already carried them in full.
+**Nothing here depends on another marketplace**; why is in `docs/architecture/superpowers-left-the-dependency-set.md`.
 
 **A component lives in the lowest plugin that all of its consumers can reach.** How consumers are counted, the test that decides it and the worked examples are stated once, in `plugins/CLAUDE.md`, under *Where a component belongs*.
 
@@ -106,9 +104,9 @@ Component layout, the placement rule in full, the dispatch chains and the table 
 
 **The flow is stated once, in `CONTRIBUTING.md`**, with the version and secret rules a contributor needs; the issue and pull request templates under `.github/` carry its shape. Locally, `.claude/hooks/git-guard.js` still refuses any push to `main`.
 
-**This repository has lived only on GitHub since 2026-10-22.** It was developed in a private Azure DevOps repository until then, with `main` pushed to GitHub by hand after each merge; that repository is frozen and will be archived, and the history was rewritten when it moved. A `#<number>` in a commit or document from before the move names an Azure DevOps work item, not an issue here.
+**A `#<number>` in a commit or document from before 2026-10-22 names an Azure DevOps work item, not an issue here**: the repository moved to GitHub on that day.
 
-**Everything committed is published.** Before the first push the tree **and the full history** were scanned for secrets, private host and tailnet names, personal e-mail addresses and internal-only references (#273); nothing secret was found. Keep it that way: no host name, tailnet name, home directory, personal address or organisation name goes into a commit — measured records say *the operator's own host*, test fixtures use `alice` and `contoso`, and a plugin author is named without an e-mail address.
+**Everything committed is published**, the history included: no host name, tailnet name, home directory, personal address or organisation name goes into a commit — measured records say *the operator's own host*, test fixtures use `alice` and `contoso`, and a plugin author is named without an e-mail address.
 
 ## Azure DevOps, as a consumer's forge
 
@@ -117,13 +115,13 @@ Component layout, the placement rule in full, the dispatch chains and the table 
 | | |
 |---|---|
 | Organisation | **not recorded here** — each person sets `ADO_ORGANIZATION` in their own settings |
-| MCP server | Microsoft's remote server at `https://mcp.dev.azure.com`, over OAuth — registered at the user scope as `ado` by `terylon-ado`'s `connect` skill (#332); tools `mcp__ado__*` |
+| MCP server | Microsoft's remote server at `https://mcp.dev.azure.com`, over OAuth — registered at the user scope as `ado` by `terylon-ado`'s `connect` skill; tools `mcp__ado__*` |
 
-**No Azure DevOps organisation name is committed anywhere in this repository.** Until #273 it appeared inside the repository's own URL, in the setup snippets and each manifest's `homepage`, because that was the address you installed from. The address is now the public GitHub repository, so the exception is gone: a published file never links a reader to a private organisation, and example URLs in the recipes use `contoso`. Older commits still carry the URL; the history is published as it is.
+**No Azure DevOps organisation name is committed anywhere in this repository.** A published file never links a reader to a private organisation, and example URLs in the recipes use `contoso`.
 
-**`.claude/settings.json` deliberately carries no `env` block.** It did briefly, and the reason it does not is the same reason the organisation lost its fallback, one level up: **this repository is the marketplace source.** Anyone who forks it to point at their own copy inherits its committed settings, and a committed `ADO_ORGANIZATION` would hand them this owner's organisation — the very outcome removing the fallback was meant to prevent, reintroduced through a file nobody thinks of as code. The same holds for `ADO_MCP_CLIENT_ID` and `ADO_MCP_TENANT_ID`, which name the owner's own Entra app registration and tenant: they are configuration, not code. Whoever works on this repository sets all three in their **own** `~/.claude/settings.json`, where a personal value belongs and where a fork cannot inherit it — and `connect` registers the server from them at the user scope, which is also why the plugin ships no `.mcp.json` for it (the measurement is in `plugins/terylon-ado/shared/ado-server.js`).
+**`.claude/settings.json` deliberately carries no `env` block**, because **this repository is the marketplace source.** Anyone who forks it to point at their own copy inherits its committed settings, and a committed `ADO_ORGANIZATION` would hand them this owner's organisation. The same holds for `ADO_MCP_CLIENT_ID` and `ADO_MCP_TENANT_ID`, which name the owner's own Entra app registration and tenant: they are configuration, not code. Whoever works on this repository sets all three in their **own** `~/.claude/settings.json`, where a personal value belongs and where a fork cannot inherit it — and `connect` registers the server from them at the user scope, which is also why the plugin ships no `.mcp.json` for it (the measurement is in `plugins/terylon-ado/shared/ado-server.js`).
 
-**`ADO_ORGANIZATION` is required and has no default.** It is the bare name, and every `mcp__ado__*` call passes it as `orgName` — never in the server's URL. Unset, no call targets anything. The organisation used to carry a hard-coded default, which meant a consumer who forgot the variable did not fail — they silently targeted whichever organisation the marketplace author happened to use, and found out at the first call, from an authorization error naming an organisation nobody had chosen. A missing required value must fail where it is missing.
+**`ADO_ORGANIZATION` is required and has no default.** It is the bare name, and every `mcp__ado__*` call passes it as `orgName` — never in the server's URL. Unset, no call targets anything. With a default, a consumer who forgot the variable would not fail — they would silently target whichever organisation the marketplace author happened to use, and find out at the first call, from an authorization error naming an organisation nobody had chosen. A missing required value must fail where it is missing.
 
 Project and repo still derive from the consuming repository's git remote at runtime, and a GitHub-hosted repository sets nothing at all: `terylon-github` reads the owner from the remote and authenticates through `gh`. See *Point it at your forge* in `README.md`.
 
@@ -166,7 +164,7 @@ The repo runs on **Windows and natively on Debian**. Everything scripted must wo
 
 The suites under `/tests/`, none distributed. **Run the end-to-end harness before a change reaches `main`**, and before anything moves to a new host.
 
-**GitHub Actions runs the free part on every pull request and every push to `main`** (`.github/workflows/ci.yml`): `node --test "**/*.test.js"` and the `install` stage. Claude Code is pinned exactly in `.github/claude-code/package.json` and installed from its lockfile with `npm ci`, to the version last measured: **2.1.308, measured 2026-10-22** — the newest release, on which that pull request's CI ran the install stage. It was taken on its release day, by the owner's one-off decision to start from the newest engine; later releases come like every other dependency, from Dependabot after a 14-day cooldown. Dependabot's pull request's CI is the measurement, and this figure moves when it lands. The stage needs no secret — measured on 2026-10-04 with an empty environment and an empty `HOME`: 82 checks green, $0, and each install-stage planted defect (`skill-frontmatter`, `hook-path`, `mcp-organisation`) turned it red. Since #332 the stage has 104 checks — `terylon-ado`'s `connect` registering `ado` against the stand-in, `ado` and `terylon-os`'s `terylon` connecting — and `connect-client-id` replaced `mcp-organisation` (measured 2026-10-11: caught, 1 failing check). A CI checkout is a detached HEAD, which the harness refuses, so the job names the commit as a local branch and passes `--ref`. The model-driven stages stay manual; why is in `README.md`, under *Continuous integration*.
+**GitHub Actions runs the free part on every pull request and every push to `main`** (`.github/workflows/ci.yml`): `node --test "**/*.test.js"` and the `install` stage. Claude Code is pinned exactly in `.github/claude-code/package.json` and installed from its lockfile with `npm ci`, to the version CI last measured: **2.1.308, measured 2026-10-22** — the newest release, on which that pull request's CI ran the install stage. It was taken on its release day, by the owner's one-off decision to start from the newest engine; later releases come like every other dependency, from Dependabot after a 14-day cooldown. Dependabot's pull request's CI is the measurement, and this figure moves when it lands. The stage needs no secret — measured on 2026-10-04 with an empty environment and an empty `HOME`, $0 — and has 103 checks (measured by hand 2026-12-28 on 2.1.358, all green). Each install-stage planted defect (`skill-frontmatter`, `hook-path`, `connect-client-id`) turns it red (measured 2026-10-04 and 2026-10-11). A CI checkout is a detached HEAD, which the harness refuses, so the job names the commit as a local branch and passes `--ref`. The model-driven stages stay manual; why is in `README.md`, under *Continuous integration*.
 
 | Suite | Command | Proves | Cost |
 |---|---|---|---|
@@ -175,6 +173,7 @@ The suites under `/tests/`, none distributed. **Run the end-to-end harness befor
 | terylon-os plugin | `node --test tests/terylon-os/terylon-os-plugin.test.js` | the `terylon-os` plugin's one server is `${TERYLON_URL}/mcp` with no header or token, every prompt Terylon's `/mcp` serves has exactly one skill mirroring it, `lead`, the plugin's own, mirrors none, says when it applies, names only tools the copy of Terylon's tool table serves and has each in the plugin's README (a planted name is caught), merge is the one gate its skills and README name — the console's alone, with no merge tool and no passkey named — while the thirteen owner's acts are called only on the owner's word, never called a gate nor sent to a form (a planted text saying so is caught), every text that says `accepted: null` says not to send the write again and names `leader_answer` with the `commandId` (#39, a planted "do not retry" is caught), and nothing published names a host | free, milliseconds |
 | skill spec | `node --test tests/skill-spec/skill-spec.test.js` | every skill follows the Agent Skills specification: only its frontmatter keys, the name equal to its directory and well-formed, a `Use when` description of 1–1024 characters, `allowed-tools` space-separated, a body under 500 lines and about 5000 tokens, only `references/`, `assets/` and `scripts/` beside `SKILL.md`, every file reference inside the skill, one level deep and existing, and marked copies of a reference identical; each rule's planted breach is caught | free, milliseconds |
 | no history in code | `node --test tests/no-history-in-code/no-history-in-code.test.js` | an added comment line naming a PR, an issue, a work item or a date is annotated as a warning and the script still exits 0; code, strings and prose are left alone; its own error exits 1 | free, about a second |
+| hosted run | `node --test tests/terylon-dev-host/terylon-dev-host.test.js` | every `terylon-dev` agent follows the session's model, and `develop --no-finish` ends at `BUILD_COMPLETE` with no push, no pull request and, for prose items, no adapter | free, milliseconds |
 | plugin versions | `node --test tests/versions/check-plugin-versions.test.js` | a changed plugin without a raised version fails, a patch or minor raise passes, a major raise fails without the label `major` and passes with it, a new plugin passes from 1.0.0 up, a deleted one passes, a malformed version fails, and a version `marketplace.json` lists must equal `plugin.json`'s — the pure rules, and the command line end to end in a throwaway repository | free, seconds |
 | architecture diagrams | `node --test tests/architecture-diagrams/architecture-diagrams.test.js` | every Mermaid block in `docs/architecture/` and the root `README.md`'s plugin graph is a flowchart; no block in `README.md` and `docs/` opens with front matter; every flowchart there opens with its keyword and, on the next line, the ELK init directive with its `padding: 16`, and sets no `theme`, `themeVariables` or `fontFamily` and no HTML in a label; every subgraph has a `style` with an explicit `color:` and a dashed stroke, and that title reaches 3.75:1 on its tinted fill over both GitHub backgrounds, `#ffffff` and `#0d1117`, with the colours #48 found unreadable in dark mode caught; the adaptive style of `.claude/rules/markdown.md`; no `.d2` or `.svg` is left there, and the plugin graph draws exactly the edges every `plugin.json#dependencies` declares, dashed exactly where the chain already reaches the target; whether a block parses is checked by hand with mermaid-cli, since no job starts a browser | free, milliseconds |
 | git guard | `node --test tests/git-guard/git-guard.test.js` | `.claude/hooks/git-guard.js` refuses a commit, an `Edit`/`Write` or a push of `HEAD` on `main` and any push naming `main`, follows `cd` and `git -C` through `$VAR`, `${VAR}`, `%VAR%`, earlier assignments and `~`, names a target it cannot resolve in the refusal, and passes everything else — against real throwaway repositories and a linked worktree | free, seconds |
@@ -213,7 +212,7 @@ run.js
 Things that were measured, and bite:
 
 - **Haiku cannot carry these skills.** Authoring on haiku never loaded `forge-ops`; the GitHub-only refusals passed on one run and failed on the next. Every headless stage runs on sonnet; `--model` overrides it.
-- **`--strict-mcp-config` drops a `--plugin-dir` plugin's own `.mcp.json`** (measured 2026-10-04). Until #332 that kept the harness off it, because the `ado` server was a plugin's; since #332 `ado` is a user-scope server, so a headless run takes the stand-in by `--mcp-config` **under** `--strict-mcp-config` — which also keeps the operator's own, real `ado` out of the run. The account's claude.ai connectors stay out with `ENABLE_CLAUDEAI_MCP_SERVERS=false`, and any turn that sees another server fails.
+- **`--strict-mcp-config` drops a `--plugin-dir` plugin's own `.mcp.json`** (measured 2026-10-04). `ado` is a user-scope server, so a headless run takes the stand-in by `--mcp-config` **under** `--strict-mcp-config` — which also keeps the operator's own, real `ado` out of the run. The account's claude.ai connectors stay out with `ENABLE_CLAUDEAI_MCP_SERVERS=false`, and any turn that sees another server fails.
 - **An agent's `skills:` are preloaded only when it is dispatched as a subagent.** Run as the session's own agent (`--agent`), `planner` could not load `resolve-forge` at all. The harness dispatches agents through the Agent tool, as `leader` does, and judges the subagent's own report.
 - **A model that cannot find a skill goes looking on disk**, and found the operator's own, older, installed copies. Reads of the operator's plugin cache are denied, and a turn that tried fails.
 - **`marketplace add` refuses `file://` and clones shallow**, so a local source is served through `git http-backend` on 127.0.0.1.
@@ -230,7 +229,7 @@ Details in `.claude/rules/`:
 
 | Rule | What it covers |
 |---|---|
-| `git-workflow.md` | `main` is protected, only through a PR; consent for every commit; branch names |
+| `git-workflow.md` | `main` is protected, only through a PR; what a request covers and what is asked each time; branch names |
 | `scripting.md` | Node for hooks, full names over abbreviations, Allman braces, cross-platform |
 | `markdown.md` | frontmatter, no wrapping for forge-bound text, drawing rules, references by name, language |
 | `claude-md-sync.md` | when to update CLAUDE.md after a change |
@@ -244,6 +243,6 @@ In short:
 - **Every rule has one owner; every other mention points at it without restating it.** Why, and what the first sweep found: `docs/architecture/every-rule-has-one-owner.md`.
 - Bump the version in `plugin.json` on every commit that changes the plugin — without it the consumer does not receive the change. **Which digit moves is stated once, under *Versioning* in `plugins/CLAUDE.md`.**
 - Work happens on a feature branch; `main` is reached only through a PR. Enforced by `.claude/hooks/git-guard.js`.
-- Every commit requires explicit user consent.
+- A request to make a change covers its commits and ordinary pushes on its own branch; a merge, a rebase, a force push, a deleted branch and a tag are asked for each time.
 - Skills are referenced **by name**, never by an `@` path or a `../` import.
 - **Anything with a shape is drawn, not described** — an ASCII diagram for a call chain or dependency, a table for cases and what each selects. Prose is interpretable and these documents are read as instructions; structure removes the room. Applies to what the repo generates too, not only to what it commits.

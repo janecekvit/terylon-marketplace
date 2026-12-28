@@ -28,7 +28,7 @@ A `CLAUDE.md` is read by whoever picks this repository up next — human or agen
 
 > **The `paths:` list above decides whether this rule is loaded at all**, so a directory missing from it is a directory whose edits will never prompt a docs update — silently, with nothing to complain, and visible only months later as documentation that stopped tracking reality.
 >
-> **`plugins/**/references/*.md` and `.claude/hooks/**` are the two gaps that mattered**, and `plugins/**/assets/*` holds the templates moved out of the same files. `plugins/CLAUDE.md` actively tells authors to move bulk *out* of `SKILL.md` into `references/`, which is to say straight out of this rule's reach; and operational knowledge comes overwhelmingly from *running* things, so a list covering only skills and manifests misses exactly the sessions with the most to record. The `agents/`, `references/` and `assets/` globs are non-recursive on purpose — all three directories are flat, which `tests/skill-spec` holds for a skill's. Make them `**` if that stops being true.
+> **`plugins/**/references/*.md` and `.claude/hooks/**` are the two easiest to leave out**, and `plugins/**/assets/*` holds the templates moved out of the same files. `plugins/CLAUDE.md` actively tells authors to move bulk *out* of `SKILL.md` into `references/`, which is to say straight out of this rule's reach; and operational knowledge comes overwhelmingly from *running* things, so a list covering only skills and manifests misses exactly the sessions with the most to record. The `agents/`, `references/` and `assets/` globs are non-recursive on purpose — all three directories are flat, which `tests/skill-spec` holds for a skill's. Make them `**` if that stops being true.
 >
 > **`docs/**` is in the list** because `docs/CLAUDE.md` is a navigational file like any other and goes stale when a section is added or a boundary moves. The gitignored scratch under `docs/terylon/` and `docs/superpowers/` is not tracked, so it cannot trigger anything.
 >
@@ -103,6 +103,4 @@ Editing a dependency column and leaving the diagram alone is the specific failur
 
 ## Name collisions
 
-When adding a skill or agent, verify its name does not collide with anything installed — see the collision check in `plugins/CLAUDE.md`.
-
-Check what *kind* of thing collides before renaming around it. The official `code-review` plugin ships a **command**, not a skill, so this repo's `code-review` **skill** coexists with it: different namespaces, and the reference repo ran the same pair for a year without trouble. The cost is that typing `/code-review` offers both, which is noise rather than breakage. Rename only when the collision is real.
+When adding a skill or agent, verify its name does not collide with anything installed — the check, and what kind of collision matters, is in `plugins/CLAUDE.md`, under *Name collision check*.

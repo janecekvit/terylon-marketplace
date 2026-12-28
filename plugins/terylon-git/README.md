@@ -37,9 +37,9 @@ Anyone working in a git repository. Directly for local review and worktree isola
 
 ## Why this is its own plugin
 
-The split runs along a real boundary: **everything here exercises git, and nothing here touches a forge.** Keeping them separate means a repository that is not on Azure DevOps can still use worktree isolation and the review pipeline without pulling in an ADO MCP server it has no use for.
+The split runs along a real boundary: **everything here exercises git, and nothing here touches a forge.** Keeping them separate means a repository that is not on Azure DevOps can still use worktree isolation and the review pipeline without pulling in a forge it has no use for.
 
-The boundary is enforced by the same test in both directions. `delegate-to-repo-agents` shipped here until `1.4.x` and moved to `terylon-core`, because it never called git — its three mentions of `git checkout` and `git status` are examples of what a write-capable agent can do, not calls it makes. A component that would sit here without exercising git belongs one level down.
+The boundary is enforced by the same test in both directions. `delegate-to-repo-agents` lives in `terylon-core` because it never calls git — it names `git checkout` and `git status` only as examples of what a write-capable agent can do. A component that would sit here without exercising git belongs one level down.
 
 ## Setup
 

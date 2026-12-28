@@ -27,7 +27,7 @@ ${CLAUDE_SKILL_DIR}/references/forge-ops.md
 
 ## Operation catalog
 
-Each operation below maps to a recipe in `references/forge-ops.md`. The reference is the contract; the table is the index. The tools are `mcp__ado__*`: Microsoft's remote Azure DevOps MCP server, registered at the user scope as `ado` by the `connect` skill (#332). **Every call carries `orgName`** — the bare organisation from `ADO_ORGANIZATION` or the URL — because the server is addressed at its root and never at an organisation.
+Each operation below maps to a recipe in `references/forge-ops.md`. The reference is the contract; the table is the index. The tools are `mcp__ado__*`: Microsoft's remote Azure DevOps MCP server, registered at the user scope as `ado` by the `connect` skill. **Every call carries `orgName`** — the bare organisation from `ADO_ORGANIZATION` or the URL — because the server is addressed at its root and never at an organisation.
 
 | Operation | Tool(s) | Used by | Purpose |
 |---|---|---|---|
@@ -38,8 +38,8 @@ Each operation below maps to a recipe in `references/forge-ops.md`. The referenc
 | `eligibility-check` | `repo_pull_request(action="get")` | review-pr, address-pr-comments, write-pr-description, pr-reviewer | Two-phase; returns raw flags + a default recommendation. Decisions stay caller-side. |
 | `detect-prior-run` | `repo_pull_request_thread(action="list")`, `wit_work_item(action="get")` | review-pr, address-pr-comments, create-user-story, pr-reviewer | Grep existing threads / child work-item descriptions for the version-less sentinel `Generated with [Claude Code]`. |
 | `list-threads` | `repo_pull_request_thread(action="list")` | review-pr, address-pr-comments, pr-reviewer | Return raw PR threads; classification/filtering stay caller-side. |
-| `list-thread-comments` | `repo_pull_request_thread(action="list_comments")` | address-pr-comments | Read a thread's comments; the first comment's `parentCommentId` feeds `reply-to-thread`. |
-| `post-pr-thread` | `repo_pull_request_thread_write(action="create")` | review-pr, pr-reviewer | Create an inline or PR-wide thread (one op keyed on `threadContext` presence). |
+| `list-thread-comments` | `repo_pull_request_thread(action="list_comments")` | address-pr-comments | Read a thread's comments. |
+| `post-pr-thread` | `repo_pull_request_thread_write(action="create")` | review-pr, pr-reviewer | Create an inline or PR-wide thread (one op keyed on `filePath` presence). |
 | `reply-to-thread` | `repo_pull_request_thread_write(action="reply")` | address-pr-comments | Reply to an existing thread; does NOT change status. |
 | `update-thread-status` | `repo_pull_request_thread_write(action="update_status")` | *(none — exposed for completeness)* | Change a thread's status. Policy-guarded: never auto-resolve to `2` (fixed). |
 | `update-pr-description` | `repo_pull_request_write(action="update")` | write-pr-description | Overwrite the PR description field (**≤4000 chars, counted over the whole field**); Claude-region locate-or-append stays caller-side. |
@@ -65,15 +65,13 @@ Each operation below maps to a recipe in `references/forge-ops.md`. The referenc
 
 `references/forge-ops.md` carries **one section per operation**, named for it, with the exact arguments, the response shape and the gotchas. Read that section rather than any summary.
 
-**This file deliberately keeps no second index of them.** It had one, it fell nine operations behind the table above, and the table's own heading carried a count that drifted twice. Two lists of one thing is one list plus a liability, and the reference is the copy that cannot go stale, because it *is* the contract.
-
 ## Delegation contract
 
 `forge-ops` centralizes **knowledge** only. Every transport skill still issues its own `mcp__ado__*` tool calls following these recipes, each with `orgName`.
 
-- **Every caller is cross-plugin now.** The transports (`create-pr`, `review-pr`, `write-pr-description`, `address-pr-comments`, the two `update-*-checklist` skills, the `pr-reviewer` agent) live in `terylon-forge`; `create-user-story` and `create-feature` are in `terylon-product`; `develop` and `planner` are in `terylon-dev`. None of them is a sibling of this skill.
+- **Every caller is cross-plugin.** The transports (`create-pr`, `review-pr`, `write-pr-description`, `address-pr-comments`, the two `update-*-checklist` skills, the `pr-reviewer` agent) live in `terylon-forge`; `create-user-story` and `create-feature` are in `terylon-product`; `develop` and `planner` are in `terylon-dev`. None of them is a sibling of this skill.
 - **So they load it by name** — `forge-ops`, plugin-qualified as `terylon-ado:forge-ops` once `resolve-forge` has answered and always when both adapters are enabled. **Never with a path or `@`**: `${CLAUDE_PLUGIN_ROOT}` is plugin-local and would resolve to the *caller's* plugin, and parent-directory relative imports are banned.
-- **Nothing declares this plugin as a dependency, deliberately.** The port must not, or an Azure DevOps server installs in every GitHub repository; the consumer enables it instead. A caller that does not find `forge-ops` says so and stops.
+- **Nothing declares this plugin as a dependency, deliberately.** The port must not, or this platform's mechanics install in every GitHub repository; the consumer enables it instead. A caller that does not find `forge-ops` says so and stops.
 - **The caller assembles its own footer.** Footer/version resolve in the *calling* skill's own `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` plus that skill's own name, and the caller passes finished content into the write ops. **This skill never resolves a version and never stamps a footer.**
 
 ## Operational caveats

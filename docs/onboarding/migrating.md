@@ -97,7 +97,6 @@ Until #332 `terylon-ado` launched the local `@azure-devops/mcp` server from its 
 | File | Role |
 |---|---|
 | `.claude-plugin/marketplace.json` | `plugins[]` — the published set; `terylon-devops` and `terylon-metrics` are absent from it |
-| `plugins/terylon-forge/README.md` | the *Migrating* note from the port's side |
 | `plugins/terylon-core/.claude-plugin/plugin.json` | the root manifest — successor to `terylon-metrics`, no `dependencies` key |
 | `plugins/terylon-ado/skills/connect/SKILL.md` | `connect` — registers the `ado` server the adapter's skills call, and the variables it needs |
 | `plugins/terylon-ado/README.md` | the *Migrating from the local server* note, and the measurement that keeps the server out of a `.mcp.json` |

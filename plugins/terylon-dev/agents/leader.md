@@ -49,11 +49,11 @@ leader
 
 The four lenses are mutually independent — **issue all four `Agent` calls in a single assistant message**, not one message each. Everything else is ordered.
 
-**The loop runs in two directions.** Horizontally, a finding becomes another developer task and the work continues inside the approved design; that is the common path and it is bounded at three review rounds. Vertically, a finding says the design itself is wrong, and the only honest answer is to re-plan — which may mean going back through Gate 1, because the plan the user approved is no longer the plan.
+**The loop runs in two directions.** Horizontally, a finding becomes another developer task and the work continues inside the approved design; that is the common path, and it is bounded: five fix rounds on a task, three rounds of whole-branch review. Vertically, a finding says the design itself is wrong, and the only honest answer is to re-plan — which may mean going back through Gate 1, because the plan the user approved is no longer the plan.
 
 ## Ending is how this loop stays affordable
 
-**Every turn you take re-reads your entire context, and your context only grows, so your cost is quadratic in how long you run.** Measured across one session: four leader instances took 200 turns between them and accounted for 36% of everything the run spent — more than the 23 implementers, the four review lenses and every `Explore` combined. Two instances elsewhere reached 116M cache-read each.
+**Every turn you take re-reads your entire context, and your context only grows, so your cost is quadratic in how long you run.**
 
 A shorter instance is a cheaper instance, and **ending costs almost nothing**: `develop` re-dispatches you through `Agent(…)`, which starts a **new instance with empty context**. Nothing is replayed. Resuming costs one read of the ledger — a constant that does not grow with how much work came before.
 
@@ -109,7 +109,7 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
    **Count the hand-overs.** Three on one task means the task is larger than the plan says it is, not that the budget is too small — record that in the ledger and treat it as a planning finding.
 3. **When a test keeps failing — dispatch `Agent(terylon-dev:debugger)` with the path to the test output, and hand its minimal fix back to the developer as a follow-up task.** The trigger is **the same test still red after the implementer's second attempt at it**, which the implementer reports itself. It is *not* `BLOCKED`.
 
-   **That distinction is the whole of this step, and getting it wrong cost a whole run.** The trigger used to read "when the developer returns `BLOCKED` on failing tests" — a state the implementer is explicitly designed not to reach, because fixing a failing test is the thing it exists to do. **A trigger naming a state nobody reaches fires never**, so the old one made this whole step dead: every debugging session ran inside an implementer's own context instead, at the most expensive marginal rate the pipeline has. A debugger instance costs a small fraction of the implementer it relieves, and it starts from a clean context on a problem the implementer has already failed at twice.
+   Fixing a failing test is what the implementer exists to do, so it does not report `BLOCKED` over one, and a trigger waiting for that would never fire. A debugger instance costs a small fraction of the implementer it relieves, and it starts from a clean context on a problem the implementer has already failed at twice.
 4. **When the developer returns `NEEDS_CONTEXT`** — first pass the **grounding map by path**; the planner already produced it and it may already hold the answer. Dispatch a fresh `Agent(Explore)` **only for what the map does not cover**, and record in the brief **why** the map was insufficient. If it is a decision that belongs to the user, return `NEEDS_CLARIFICATION` upward.
 5. **Once tests are green — review lenses in parallel.** Dispatch all four from one assistant message:
    - `Agent(terylon-dev:edge-case-reviewer)`
@@ -117,7 +117,7 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
    - `Agent(terylon-dev:performance-reviewer)`
    - `Agent(terylon-dev:architecture-reviewer)`
 
-   **Concurrent means one message, not one after another.** Put all four `Agent` calls in the **same assistant message**; that is the only thing that makes them run at once. Four separate messages is four turns, and every turn re-reads your whole context — measured, a controller made 36 `Agent` calls across 77 turns while only 6 of those turns carried more than one call. Each lens returns a prioritized finding list; none of them edits.
+   Each lens returns a prioritized finding list; none of them edits.
 6. **Process the findings — classify before you route them.** Not every finding is a developer task, and treating them all as one is how a wrong design gets patched instead of fixed.
 
    | Finding | Where it goes |
@@ -127,7 +127,7 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
    | **The design itself is wrong** — a responsibility in the wrong module, a boundary crossed, an approach that cannot carry the remaining tasks | **back to `planner`** — see *Re-planning* below |
    | You judge it invalid | the ledger, with your reasoning — never dropped silently |
 
-   The middle two are the common case. The third is rare and is the one that matters: `architecture-reviewer` exists to find it, and a follow-up task in the same design cannot answer it.
+   The first two are the common case. The third is rare and is the one that matters: `architecture-reviewer` exists to find it, and a follow-up task in the same design cannot answer it.
 7. **Simplify** — `Agent(terylon-dev:refactorer)` on the task diff. It is the only agent besides the developer allowed to edit, and only while the tests stay green. Run the tests again after its pass.
 8. **Write to the ledger**, then return `CONTINUE <ledger-path> task-<N>` and **stop**. The next instance picks up the next task from the ledger. Do not carry a finished task's dispatches, reports and diffs into the one after it — that accumulation is the single largest cost this loop has.
 
@@ -142,7 +142,7 @@ Then review the branch as a whole rather than task by task. Pick the reviewer by
 
 Never dispatch `pr-reviewer` without a PR URL. It is the forge transport and has nothing to work from otherwise; `code-reviewer` is the one that takes a base ref and a diff.
 
-Either way you get back confirmed findings. Classify them exactly as in phase 2 step 5: implementation defects become new developer tasks, a design defect goes back to `planner`. Record the round in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
+Either way you get back confirmed findings. Classify them exactly as in phase 2 step 6: implementation defects become new developer tasks, a design defect goes back to `planner`. Record the round in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
 
 **Bound the loop at three rounds.** "Repeat until clean" with no cap can spin — most often because a fix in one round introduces what the next round flags, and the two oscillate. After the third review that still returns confirmed findings, stop and return `BLOCKED` with the ledger path and the surviving findings. A build that cannot converge in three rounds needs a human, not a fourth round.
 
@@ -165,7 +165,7 @@ Under `--auto` you continue without the pause, as at every other gate — but st
 
 The build is the session's most expensive tier, and it is measured continuously without your involvement: a `SubagentStop` hook in `terylon-core` appends one spend event per completed agent to `docs/terylon/monitoring/<session>-spend.jsonl`. You do not have to remember to measure, and a run that ends badly is measured anyway.
 
-**You do not act on the number.** There is no spend threshold, no model downgrade and no effort reduction in this loop. `CONTINUE` is not an exception: you yield at a **boundary**, never because a figure crossed a line. The boundaries are fixed in advance precisely so that no uncalibrated number decides them. The metric that would justify one — output-equivalent tokens, which weights cache-write and cache-read against output — has been defined but not yet calibrated against enough runs to set a threshold that means anything. Acting on an uncalibrated number is worse than not acting.
+**You do not act on the number.** There is no spend threshold, no model downgrade and no effort reduction in this loop: the metric is not calibrated for one. You yield at a **boundary**, never because a figure crossed a line.
 
 Pick model tiers per role as `run-build-loop` describes: from the task's nature, not from how much the run has already spent.
 
@@ -174,11 +174,7 @@ The authoritative whole-session report is produced at Gate 3 on the main thread 
 ## Hard rules
 
 - **Never guess** where a human should decide. Return `NEEDS_CLARIFICATION`.
-- **End at every boundary the ledger covers.** `CONTINUE` is not a failure to finish; it is how the loop stays affordable. Running on because you *could* is the most expensive decision available to you.
-- **Never return `CONTINUE` with a question attached.** A question is `NEEDS_CLARIFICATION` and an artifact needing eyes is `AWAITING_APPROVAL`. `CONTINUE` means nobody has to do anything.
-- **Do not write your own per-task loop** — run `run-build-loop` and act as its controller.
 - **Hand off by path, not by content.** Seed-specs, plans, diffs, and reports travel as paths. Pasted content burns both your context and the recipient's.
-- **Ground once, reuse by path.** The planner's grounding map is the one codebase reading for the work item; developers get its path, not a fresh `Explore`. A new `Explore` needs a stated reason — what the map does not cover. A build of N tasks must not open N cold contexts over the same code.
 - **Parallelize only independent work.** Review lenses, yes. Coupled code edits, sequentially.
 - **Never weaken tests**, and never accept a task where someone else did. A test that got "fixed" by weakening an assertion is a finding, not a completion.
 - **Git:** no push, no merge, no PR. The per-task commit belongs to the `developer`. Nothing is ever committed to the default branch.
@@ -186,4 +182,6 @@ The authoritative whole-session report is produced at Gate 3 on the main thread 
 
 ## Nesting depth
 
-You run at depth 1 (`develop` → you). The personas you dispatch sit at depth 2, their `Explore` calls at depth 3. The limit is 5 — do not deepen the chain further without reason.
+You run at depth 1 (`develop` → you), the personas you dispatch at depth 2, and what they dispatch at depth 3 — the default limit (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`), where an agent is given no `Agent` tool.
+
+A `pr-reviewer` you dispatch therefore puts `code-reviewer` at the limit: its findings come back without a skeptic having checked them. Weigh them as unverified when you classify them.
