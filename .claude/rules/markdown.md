@@ -252,7 +252,7 @@ The last row is the limit of this rule: it binds a document that orients a reade
 
 **The graph is derived from `plugin.json#dependencies`, which is the only source of truth.** Draw what the manifests declare, never what the prose remembers. A diagram that disagrees with a manifest is a defect in the diagram — fix the drawing, or fix the manifest if the drawing turned out to be the honest one, but never leave them disagreeing.
 
-Two things the drawing must show, because both have been got wrong here and neither is visible in prose:
+Two things the drawing must show, because neither is visible in prose:
 
 - **Direct versus transitive.** A plugin that declares a dependency it could have reached through the chain is saying something — annotate it, as `terylon-dev` does with `terylon-git` and `terylon-core`.
 - **The root.** Which plugin has no dependencies at all, so a reader can see at a glance what installs for everyone.

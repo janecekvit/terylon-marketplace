@@ -2,7 +2,7 @@
 
 Claude Code plugin marketplace distributed into product repositories through `extraKnownMarketplaces`. **Public on GitHub** (`janecekvit/terylon-marketplace`, Apache-2.0), its only home: code, issues, pull requests and releases live there, and consumers install from there. See *GitHub* below.
 
-@README.md
+How a consumer installs and uses it: [`README.md`](./README.md).
 
 ## Structure
 
@@ -212,7 +212,7 @@ run.js
 Things that were measured, and bite:
 
 - **Haiku cannot carry these skills.** Authoring on haiku never loaded `forge-ops`; the GitHub-only refusals passed on one run and failed on the next. Every headless stage runs on sonnet; `--model` overrides it.
-- **`--strict-mcp-config` drops a `--plugin-dir` plugin's own `.mcp.json`** (measured 2026-10-04). Until #332 that kept the harness off it, because the `ado` server was a plugin's; since #332 `ado` is a user-scope server, so a headless run takes the stand-in by `--mcp-config` **under** `--strict-mcp-config` — which also keeps the operator's own, real `ado` out of the run. The account's claude.ai connectors stay out with `ENABLE_CLAUDEAI_MCP_SERVERS=false`, and any turn that sees another server fails.
+- **`--strict-mcp-config` drops a `--plugin-dir` plugin's own `.mcp.json`** (measured 2026-10-04). `ado` is a user-scope server, so a headless run takes the stand-in by `--mcp-config` **under** `--strict-mcp-config` — which also keeps the operator's own, real `ado` out of the run. The account's claude.ai connectors stay out with `ENABLE_CLAUDEAI_MCP_SERVERS=false`, and any turn that sees another server fails.
 - **An agent's `skills:` are preloaded only when it is dispatched as a subagent.** Run as the session's own agent (`--agent`), `planner` could not load `resolve-forge` at all. The harness dispatches agents through the Agent tool, as `leader` does, and judges the subagent's own report.
 - **A model that cannot find a skill goes looking on disk**, and found the operator's own, older, installed copies. Reads of the operator's plugin cache are denied, and a turn that tried fails.
 - **`marketplace add` refuses `file://` and clones shallow**, so a local source is served through `git http-backend` on 127.0.0.1.
@@ -229,7 +229,7 @@ Details in `.claude/rules/`:
 
 | Rule | What it covers |
 |---|---|
-| `git-workflow.md` | `main` is protected, only through a PR; consent for every commit; branch names |
+| `git-workflow.md` | `main` is protected, only through a PR; what a request covers and what is asked each time; branch names |
 | `scripting.md` | Node for hooks, full names over abbreviations, Allman braces, cross-platform |
 | `markdown.md` | frontmatter, no wrapping for forge-bound text, drawing rules, references by name, language |
 | `claude-md-sync.md` | when to update CLAUDE.md after a change |
@@ -243,6 +243,6 @@ In short:
 - **Every rule has one owner; every other mention points at it without restating it.** Why, and what the first sweep found: `docs/architecture/every-rule-has-one-owner.md`.
 - Bump the version in `plugin.json` on every commit that changes the plugin — without it the consumer does not receive the change. **Which digit moves is stated once, under *Versioning* in `plugins/CLAUDE.md`.**
 - Work happens on a feature branch; `main` is reached only through a PR. Enforced by `.claude/hooks/git-guard.js`.
-- Every commit requires explicit user consent.
+- A request to make a change covers its commits and ordinary pushes on its own branch; a merge, a rebase, a force push, a deleted branch and a tag are asked for each time.
 - Skills are referenced **by name**, never by an `@` path or a `../` import.
 - **Anything with a shape is drawn, not described** — an ASCII diagram for a call chain or dependency, a table for cases and what each selects. Prose is interpretable and these documents are read as instructions; structure removes the room. Applies to what the repo generates too, not only to what it commits.
