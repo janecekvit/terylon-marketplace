@@ -13,7 +13,7 @@ It does **NOT** own any judgment or generation. The following always stay in the
 - **Footer / version resolution** — the caller stamps its own footer from its own `plugin.json` (see §16).
 - **Eligibility *decisions*** — `forge-ops` returns raw flags; the caller decides draft policy, ownership gating, and the prior-run BLOCK / ASK / PROCEED branch (see §14).
 - **Thread classification** — mechanical vs inline-text vs conceptual is caller-owned.
-- **Review diff dot-choice** — the three-dot symmetric reviewer view lives in the `code-review` engine (in `terylon-git`, loaded by name), not here (see §13).
+- **Review diff dot-choice** — the `code-review` engine (in `terylon-git`, loaded by name) builds its own `A...B` diff, not here (see §13).
 - **All generation / judgment** — confidence scoring, description authoring, user-story and feature drafting.
 
 This file is the single source of truth; when a recipe changes, it changes here and nowhere else.
@@ -22,9 +22,9 @@ This file is the single source of truth; when a recipe changes, it changes here 
 
 ## 2. MCP server prerequisites & tool namespace
 
-All ADO calls use tools from the `ado` MCP server: **Microsoft's remote Azure DevOps MCP server at `https://mcp.dev.azure.com`, over OAuth as the owner** (#332). It is registered at the user scope by this plugin's `connect` skill from `ADO_MCP_CLIENT_ID` and `ADO_MCP_TENANT_ID`, and signed in once in `/mcp`; `shared/ado-server.js` says why it is not shipped in a `.mcp.json`. No plugin declares this one as a dependency: the consumer enables it, and the port would install an Azure DevOps server everywhere if it declared it.
+All ADO calls use tools from the `ado` MCP server: **Microsoft's remote Azure DevOps MCP server at `https://mcp.dev.azure.com`, over OAuth as the owner**. It is registered at the user scope by this plugin's `connect` skill from `ADO_MCP_CLIENT_ID` and `ADO_MCP_TENANT_ID`, and signed in once in `/mcp`; `shared/ado-server.js` says why it is not shipped in a `.mcp.json`. No plugin declares this one as a dependency: the consumer enables it.
 
-**Tool namespace:** `mcp__ado__<tool>` (e.g. `mcp__ado__repo_pull_request` with `action="get"`) — a user-scope server named `ado`. This is the form you call and the form each calling skill's `allowed-tools` names. Until #332 the plugin launched the server itself and its tools were `mcp__plugin_terylon-ado_ado__*`; that name no longer resolves.
+**Tool namespace:** `mcp__ado__<tool>` (e.g. `mcp__ado__repo_pull_request` with `action="get"`) — a user-scope server named `ado`. This is the form you call and the form each calling skill's `allowed-tools` names.
 
 **Every call carries `orgName`**, the bare organisation name — from the URL being worked on, else `ADO_ORGANIZATION` (§9). The server is addressed at its **root**: `https://mcp.dev.azure.com/<org>` fails sign-in with AADSTS9010010, its resource not matching the `.default` scope, so the organisation cannot live in the address and lives in the call. A call without `orgName` is refused.
 
@@ -34,16 +34,16 @@ All ADO calls use tools from the `ado` MCP server: **Microsoft's remote Azure De
 
 ## 3. Tool catalog — the remote server's surface
 
-The remote server keeps the **action-based tools** of the local server's 2.9.0 consolidation: one tool per resource, an `action` parameter selecting the operation, and every one taking **`orgName`**. Call them as `mcp__ado__*`.
+The remote server has **action-based tools**: one tool per resource, an `action` parameter selecting the operation, and every one taking **`orgName`**. Call them as `mcp__ado__*`.
 
-**Three things break silently when a call is written from memory of the old surface**, and all three fail the whole call rather than degrading:
+**Four mistakes reject the whole call**, and all four come from writing one from memory:
 
-| Trap | Consequence |
+| Mistake | Consequence |
 |---|---|
 | `orgName` is missing | the call is refused: the server has no organisation of its own |
-| Every schema is `additionalProperties: false` | one unknown parameter rejects the entire call |
-| `projectName` became **`project`** | the old name is now an unknown parameter — see above |
-| The old one-tool-per-operation names are **gone** | `repo_update_pull_request` and its siblings do not resolve at all; the migration table below has every one |
+| a parameter the schema does not list | every schema is `additionalProperties: false`, so one unknown parameter rejects the entire call |
+| `projectName` for the project | the parameter is **`project`**; `projectName` is an unknown one |
+| a tool named for one operation, such as `repo_update_pull_request` | it does not resolve; the operation is an `action` of a tool in the tables below |
 
 ### Reads
 
@@ -56,7 +56,7 @@ The remote server keeps the **action-based tools** of the local server's 2.9.0 c
 | `wit_query` | `get`, `get_results`, `search`, `list` | `project`, `top?` — a WIQL query is `wit_query_by_wiql`, offered to MCP Insiders only |
 | `search_workitem` | — (no action) | `searchText` (**required**), `project?`, `top?` |
 
-**There is no identity lookup on the remote server** — the local server's `core_get_identity_ids` is not offered. `update_reviewers` takes an email address as a reviewer id, which is what `resolve-identity` hands on.
+**There is no identity lookup on the remote server.** `update_reviewers` takes an email address as a reviewer id, which is what `resolve-identity` hands on.
 
 ### Writes
 
@@ -80,34 +80,6 @@ This one is a genuine trap: the work item's id is called something different dep
 | `get_batch` | `ids[]` | `fields[]` |
 | `list_comments` | `workItemId` | `top?` |
 | `list_revisions` | `workItemId` | `expand?`, `skip?`, `top?` |
-
-### Migration from the pre-2.9.0 names
-
-Prose written before the consolidation names tools that no longer exist. Translate it with this table rather than trusting it:
-
-| Was | Is |
-|---|---|
-| `repo_get_repo_by_name_or_id` | `repo_repository(action="get")` |
-| `repo_get_pull_request_by_id` | `repo_pull_request(action="get")` |
-| `repo_create_pull_request` | `repo_pull_request_write(action="create")` |
-| `repo_update_pull_request` | `repo_pull_request_write(action="update")` |
-| `repo_list_pull_request_threads` | `repo_pull_request_thread(action="list")` |
-| `repo_list_pull_request_thread_comments` | `repo_pull_request_thread(action="list_comments")` |
-| `repo_create_pull_request_thread` | `repo_pull_request_thread_write(action="create")` |
-| `repo_update_pull_request_thread` | `repo_pull_request_thread_write(action="update_status")` |
-| `repo_reply_to_comment` | `repo_pull_request_thread_write(action="reply")` |
-| `wit_get_work_item` | `wit_work_item(action="get")` |
-| `wit_get_work_items_batch_by_ids` | `wit_work_item(action="get_batch")` |
-| `wit_list_work_item_comments`, `wit_get_work_item_comments` | `wit_work_item(action="list_comments")` |
-| `wit_create_work_item` | `wit_work_item_write(action="create")` |
-| `wit_update_work_item` | `wit_work_item_write(action="update")` |
-| `wit_add_child_work_items` | `wit_work_item_write(action="add_child")` |
-| `wit_work_items_link` | `wit_work_item_link_write(action="link")` |
-| `wit_link_work_item_to_pull_request` | `wit_work_item_link_write(action="link_to_pull_request")` |
-| `wit_add_work_item_comment` | `wit_work_item_comment_write(action="add")` |
-| `wit_update_work_item_comment` | `wit_work_item_comment_write(action="update")` |
-
-**A rename is not always the whole change.** `repo_pull_request_thread_write(action="update_status")` became `update_status`, which is narrower than the name it replaced; thread creation moved its inline anchor from a `threadContext` object to flat `rightFile*` parameters. Where this document's recipes disagree with the table above, the table is newer.
 
 ### Responses omit what they just did
 
@@ -141,7 +113,7 @@ One subsection per operation: its IN/OUT contract, the tool(s) it uses, and whic
 
 - **In:** `vstfs://` artifact-link URL. **Out:** `projectGuid`, `repoGuid`, `prId`.
 - **Tools:** none. **Consumers:** *(none today — exposed for completeness)*.
-- **Recipe:** §10 (bash + net-new PowerShell). Only `rel=ArtifactLink` / `attributes.name='Pull Request'` relations carry it.
+- **Recipe:** §10 (bash + PowerShell). Only `rel=ArtifactLink` / `attributes.name='Pull Request'` relations carry it.
 
 ### `resolve-repo-id`
 
@@ -173,7 +145,7 @@ One subsection per operation: its IN/OUT contract, the tool(s) it uses, and whic
 
 **These are numbers, not words** (§6). The one place a word is correct is the `status` **input** of `list-pull-requests`.
 
-**The two branch keys are stripped here, once.** Consumers used to be told to read `targetRefName` and strip the prefix themselves — a raw field name and a prefix shape that exist on this side only, restated in six places across the port. The other body reports the same two keys from `baseRefName` / `headRefName` with nothing to strip.
+**The two branch keys are stripped here, once.** The other body reports the same two keys with nothing to strip.
 
 - **Tools:** `repo_pull_request(action="get")`. **Consumers:** review-pr, address-pr-comments, write-pr-description, pr-reviewer.
 - **Decisions stay skill-side** (§14). Two-phase: phase-1 before read, phase-2 re-check before write.
@@ -207,17 +179,16 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** `prId`, `repositoryId`, `project`, `threadId`. **Out:** comments in that thread.
 - **Tools:** `repo_pull_request_thread(action="list_comments")`. **Consumers:** address-pr-comments.
-- The first comment's `id` feeds `reply-to-thread` as `parentCommentId`.
 
 ### `post-pr-thread`
 
-- **In:** comment body, `status`, optional `threadContext`. **Out:** created thread.
+- **In:** comment body, `status`, optional file path and line span. **Out:** created thread.
 - **Tools:** `repo_pull_request_thread_write(action="create")`. **Consumers:** review-pr, pr-reviewer.
-- **Merged op:** inline (with `threadContext`) and PR-wide (no `threadContext`) keyed on `threadContext` presence (§7, §8).
+- **Merged op:** inline and PR-wide are one call, keyed on `filePath` presence (§7, §8).
 
 ### `reply-to-thread`
 
-- **In:** `threadId`, `parentCommentId`, reply `content`. **Out:** created reply.
+- **In:** `threadId`, reply `content`. **Out:** created reply.
 - **Tools:** `repo_pull_request_thread_write(action="reply")`. **Consumers:** address-pr-comments.
 - Does **not** change thread status.
 
@@ -267,7 +238,7 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** `ids[]`, `project`, explicit `fields[]`. **Out:** `[{ id, rev, fields, url }, ...]`.
 - **Tools:** `wit_work_item(action="get_batch")`. **Consumers:** *(none today — exposed for completeness)*.
-- Explicit `fields` selector; deleted IDs silently omitted; ~200/call (§12).
+- Explicit `fields` selector; one unknown id nulls the whole batch (§3); ~200/call (§12).
 
 ### `parent-rollup`
 
@@ -314,9 +285,8 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** `id` and any of the work-item keys `title`, `description`, `acceptanceCriteria`, `footer`; each given key replaces what the item holds. **Out:** updated work item. The JSON-Patch below is how this body writes them — a caller passes keys, never patch paths.
 - **Tool:** `wit_work_item_write(action="update")` — or `action="update_batch"` with `batchUpdates: [{ id, op, path, value, format }]`. **Consumers:** create-feature, update-work-item-checklist.
-- **The two update forms are not equivalent, and only one can state a format.** `update_batch` accepts a per-op **`format`**; the single `update` does not. So rewriting a markdown multiline field — acceptance criteria, a description — goes through `update_batch` **even for one item**, or the write lands with no format stated and depends on whatever encoding the field already carries. Measured: `update_batch` with `format: "Markdown"` on a single-element array round-tripped the criteria with `multilineFieldsFormat` still `markdown`.
+- **The two update forms are not equivalent, and only one can state a format.** `update_batch` accepts a per-op **`format`**; the single `update` does not. So rewriting a markdown multiline field — acceptance criteria, a description — goes through `update_batch` **even for one item**, or the write lands in whatever encoding the field already carries, and Markdown sent to an HTML field renders as literal `#` and `-` characters. Measured: `update_batch` with `format: "Markdown"` on a single-element array round-tripped the criteria with `multilineFieldsFormat` still `markdown`.
 - **Recipe:** patch existing fields — `op: "replace"` (or the schema default `add`, which ADO upserts), `path: "/fields/<FieldRef>"` (e.g. `/fields/System.Title`, `/fields/System.Description`), `value: "<new value>"`.
-- **Gotcha (no format arg on the single form):** unlike `create-work-item`'s `fields:[{name,value,format?}]`, `wit_work_item_write(action="update")` takes JSON-Patch ops with **no per-field `format`**. A plain field op writes into whatever encoding the field already has, so a Markdown string sent to an HTML field renders as literal `#` and `-` characters. `update_batch` is the form that carries `format`; use it when the encoding matters rather than hoping the field is already right.
 
 - **Converting an existing field to Markdown.** The encoding lives at its own patch path, so an update *can* switch it — patch the format and the content in the same call, format first:
 
@@ -341,7 +311,7 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
   | `wit_work_item_write(action="create")` | `feat/&lt;slug&gt;` — escaped, renders correctly |
   | `wit_work_item_write(action="update")` | `feat/` — **the tag is silently dropped** |
 
-  Observed on Story #110: `` create-workspace creates a worktree on `feat/<slug>` `` came back as `` `feat/` ``, losing the placeholder without any error. Nothing in the response signals it, so the loss is only visible by reading the stored value back.
+  Nothing in the response signals it, so the loss is only visible by reading the stored value back.
 
   When updating, write placeholders in a form that is not tag-shaped — `feat/` plus a description in prose, `{slug}`, or `feat/SLUG`. Reserve `<…>` for content you create in one call and never patch.
 
@@ -443,7 +413,7 @@ repo_repository(action="get")(repositoryNameOrId=<repoName>, project=<project>)
 
 ## 7. Request shapes
 
-The server takes **flat parameters**, not the nested request bodies the REST API uses. The old `comments[]` array and `threadContext` object are gone from the write side; both survive on the **read** side, which is why §8 still matters.
+The server takes **flat parameters**, not the nested request bodies the REST API uses. The `comments[]` array and the `threadContext` object exist on the **read** side only (§8).
 
 ### Inline suggestion thread
 
@@ -468,11 +438,11 @@ The same call **without** `filePath` and without the `rightFile*` parameters. Th
 
 ### Reply to a thread
 
-`repo_pull_request_thread_write(action="reply")` with `threadId` and `content`. **No `parentCommentId`** — the consolidated surface dropped it, and a reply attaches to the thread rather than to a comment within it.
+`repo_pull_request_thread_write(action="reply")` with `threadId` and `content`. **There is no `parentCommentId`**: a reply attaches to the thread rather than to a comment within it.
 
 ### Update a thread's status
 
-`repo_pull_request_thread_write(action="update_status")` with `threadId` and `status`. This is narrower than the `update` it replaced: **status is the only thing it can change.**
+`repo_pull_request_thread_write(action="update_status")` with `threadId` and `status`. **Status is the only thing it can change.**
 
 ### Update a PR description
 
@@ -512,9 +482,9 @@ It **cannot set the parent relation** — link it afterwards with `wit_work_item
 
 ## 8. `threadContext` anchoring (BOTH directions)
 
-`filePath` MUST start with `/`, use forward slashes, and have no leading dot (e.g. `/src/foo.cpp`, never `./src/foo.cpp` or `src\foo.cpp`).
+`filePath` starts with `/`, uses forward slashes, and has no leading dot (e.g. `/src/foo.cpp`, never `./src/foo.cpp` or `src\foo.cpp`).
 
-**Write side (anchoring a new thread to a line).** The server takes these as **flat parameters** — `rightFileStartLine`, `rightFileEndLine`, `rightFileStartOffset`, `rightFileEndOffset` — not as the nested `threadContext` object of the REST API and of pre-2.9.0 tools. The arithmetic is unchanged:
+**Write side (anchoring a new thread to a line).** The server takes these as **flat parameters** — `rightFileStartLine`, `rightFileEndLine`, `rightFileStartOffset`, `rightFileEndOffset` — not as the nested `threadContext` object a read returns:
 
 - Single line `N` → `rightFileStartLine = N`, `rightFileEndLine = N+1`.
 - Span `N..M` inclusive → `rightFileStartLine = N`, `rightFileEndLine = M+1`.
@@ -523,7 +493,7 @@ So the end line is always **one past** the last line you intend to cover.
 
 (Verified against a live inline thread.)
 
-**Read side (inverse — mapping an existing thread anchor back to file lines).** Reads still return the nested `threadContext` object, so the two directions genuinely differ in shape: flat going out, nested coming back.
+**Read side (inverse — mapping an existing thread anchor back to file lines).** Reads return the nested `threadContext` object, so the two directions differ in shape: flat going out, nested coming back.
 
 When you read a thread's `threadContext` to find which lines a comment covers (e.g. `address-pr-comments` locating the edited region), invert the write-side math: the actual last edited line is `rightFileEnd.line - 1` (NOT `rightFileEnd.line`). The covered range is therefore `rightFileStart.line .. rightFileEnd.line - 1`. The `- 1` is load-bearing — omitting it produces an off-by-one that edits or quotes one line too many.
 
@@ -599,11 +569,9 @@ When there is no URL to parse — a bare work-item number, or a skill grounding 
 
 **`org` is passed in every call as `orgName`.** The remote server is addressed at its root and holds no organisation of its own, so the call says which. Take it from `ADO_ORGANIZATION` — the owner's configuration — and check it equals the remote's (`check-preconditions`), so the two never disagree. Derive `project` and `repo` from the remote unless `ADO_PROJECT` says otherwise.
 
-**There is no fallback.** With `ADO_ORGANIZATION` unset there is no organisation to name, so **stop and say the variable is unset** rather than guessing one. The variable used to carry a hard-coded default, and the failure that produced was worse than this one: calls went to a real organisation nobody had chosen — whichever one the marketplace author happened to use — and failed later, on authorization, naming an org the consumer had never heard of.
+**There is no fallback.** With `ADO_ORGANIZATION` unset there is no organisation to name, so **stop and say the variable is unset** rather than guessing one.
 
-Deriving `project` / `repo` from the git remote, in bash:
-
-Both the HTTPS form (`https://dev.azure.com/{org}/{project}/_git/{repo}`) and the SSH form (`git@ssh.dev.azure.com:v3/{org}/{project}/{repo}`) carry the same three segments; the SSH form has no `/_git/`, so `repo` is its last path segment. In bash:
+Deriving `project` / `repo` from the git remote: both the HTTPS form (`https://dev.azure.com/{org}/{project}/_git/{repo}`) and the SSH form (`git@ssh.dev.azure.com:v3/{org}/{project}/{repo}`) carry the same three segments; the SSH form has no `/_git/`, so `repo` is its last path segment. In bash:
 
 ```bash
 REMOTE=$(git remote get-url origin 2>/dev/null)
@@ -676,7 +644,7 @@ IFS='/' read -r projectGuid repoGuid prId <<< "$decoded"
 echo "projectGuid=$projectGuid  repoGuid=$repoGuid  prId=$prId"
 ```
 
-In PowerShell (net-new — the source doc had bash only):
+In PowerShell:
 
 ```powershell
 $vstfs_url = "vstfs:///Git/PullRequestId/abc123%2Fdef456%2F12345"
@@ -731,7 +699,7 @@ Then resolve `repoGuid` to a repo name with `resolve-repo-id` (§5) for `git fet
 When you already have a known list of work-item IDs, prefer a single batch call (`wit_work_item(action="get_batch")`, §7) over per-WI fetches.
 
 - **Always pass an explicit `fields` selector.** The default field set is large — the response can be ~10× bigger than you need.
-- **Silent omission caveat:** if a requested ID does not exist (deleted WI), the batch endpoint silently omits it from the response. **Cross-check the returned IDs against the input list** to detect deletions, and surface `(WI not found)` for any missing ones.
+- **One unknown id nulls the whole batch** (§3). Batch only ids you know exist; look any other up one at a time, and surface `(WI not found)` for a missing one.
 - **Chunking:** batch ~200 IDs per call; split larger lists.
 
 ### Parent rollup (two-pass, one level)
@@ -775,7 +743,7 @@ git diff --stat "$BASE_SHA"..HEAD
 
 The `--no-prefix --unified=100000 --minimal` flags are load-bearing (full-file context for generation).
 
-> **Reviewer three-dot view:** the three-dot symmetric-difference diff that a reviewer sees stays inside the `code-review` engine, which lives in `terylon-git` and is loaded by name — it is NOT one of these profiles and is not built here.
+> The `code-review` engine, in `terylon-git` and loaded by name, builds its own `A...B` diff. It is neither of these profiles.
 
 ---
 
@@ -796,8 +764,9 @@ The `--no-prefix --unified=100000 --minimal` flags are load-bearing (full-file c
 
 Detect a prior skill run by searching for the **version-less sentinel substring** `Generated with [Claude Code]` (it survives the `@<version>` suffix, so match the substring, not the full footer).
 
-- **PR path:** list threads and search the **`body` of each thread's first comment** — the normalised key `list-threads` returns, not the raw field it is derived from. A recipe that names the raw key contradicts its own sibling twelve hundred lines above.
+- **PR path:** list threads and search the **`body` of each thread's first comment** — the normalised key `list-threads` returns, not the raw field it is derived from.
 - **WI path:** fetch the parent work item with `expand="relations"`, then read its child work items and search each `fields["System.Description"]` (this is the duplicate guard `create-user-story` runs before creating a story).
+- **WI comments:** search each comment `item-comments-read` returns — how `update-work-item-checklist` finds the comment an earlier run left.
 
 If a prior post is found, the caller decides what to do (ask before re-running, overwrite under `--auto`, etc. — §14).
 
@@ -811,10 +780,10 @@ The footer is, as a **placeholder template only**:
 
 ```
 ---
-*🤖 Generated with [Claude Code](https://claude.ai/code) — <skill-name>@<plugin-version>*
+*🤖 Generated with [Claude Code](https://claude.ai/code) — <skill-name>@<plugin-version> · <model> / <effort>*
 ```
 
-`<skill-name>` = the calling skill's slug; `<plugin-version>` = the `version` from the caller's own `plugin.json`. **Never substitute a concrete example here** — an LLM caller could copy a hard-coded version verbatim and stamp the wrong identity. The version-less substring `Generated with [Claude Code]` also serves as the prior-run sentinel (§15).
+`<skill-name>` = the calling skill's slug; `<plugin-version>` = the `version` from the caller's own `plugin.json`; the last segment is left out when `CLAUDE_EFFORT` is unset. **Never substitute a concrete example here** — an LLM caller could copy a hard-coded version verbatim and stamp the wrong identity. The version-less substring `Generated with [Claude Code]` also serves as the prior-run sentinel (§15).
 
 ---
 
@@ -823,33 +792,9 @@ The footer is, as a **placeholder template only**:
 Applies to every write (PR threads, PR descriptions, WI comments):
 
 - **Never hard-wrap** paragraphs or bullets. Azure DevOps renders line breaks verbatim, so a hard-wrapped paragraph shows mid-sentence breaks. Let lines run long; break only at real paragraph boundaries.
-- **`!<id>` is safe inside a pull request and unsafe outside it.** Azure DevOps renders `!<id>` as a link to a pull request and `#<id>` as a link to a work item, so the two sigils are needed. But **pull request numbers are per-repository while the sigil carries no repository**, so outside the pull request's own threads the renderer guesses which one you meant. Measured: `!68` in a work-item comment rendered as a link to `_git/DumpAnalysis/pullrequest/68` — a different repository in the same project, where pull request 68 does not exist. **In a work-item comment, write the full URL.** The sigil stays correct in a thread on the pull request itself, where the repository is implied by where the text lives.
+- **`!<id>` is safe inside a pull request and unsafe outside it.** Azure DevOps renders `!<id>` as a link to a pull request and `#<id>` as a link to a work item, so the two sigils are needed. But **pull request numbers are per-repository while the sigil carries no repository**, so outside the pull request's own threads the renderer guesses which one you meant. In a work-item comment it can link the same number in a different repository of the same project. **In a work-item comment, write the full URL.** The sigil stays correct in a thread on the pull request itself, where the repository is implied by where the text lives.
 - **Checklists use unchecked `- [ ]` only.** Never emit `- [x]`. The reason is that ADO renders a pre-checked box as a static tick the reader cannot untick, so a box checked on the author's say-so is both a claim nobody verified and one nobody can withdraw.
 
-  **One carve-out, and it is narrow.** A skill that **executed** the item may write `- [X]`, on five conditions: it ran the thing rather than reading about it, the run **passed**, what it ran **bears on that item** rather than merely passing nearby, the evidence is posted where a reader can check it, and any item it could not execute stays `- [ ]`. The exemption belongs to whichever skill meets all five, not to any named one — an allowlist would go stale the moment a second skill qualified. A skill claiming it states the five conditions in its own steps, and those steps govern: this is the summary, and a summary that drifts looser than what it summarises is worse than none. The third condition is the one that gets skipped: a green suite that never touches the behaviour under test satisfies "it ran" and proves nothing. The rule above still binds every skill that *generates* a checklist — `write-pr-description`, `create-user-story`, `review-pr` — because generating is not executing, however sure the author feels.
+  **One carve-out, and it is narrow.** A skill that **executed** the item may write `- [X]`, on five conditions: it ran the thing rather than reading about it, the run **passed**, what it ran **bears on that item** rather than merely passing nearby, the evidence is posted where a reader can check it, and any item it could not execute stays `- [ ]`. The exemption belongs to whichever skill meets all five, not to any named one. The third condition is the one that gets skipped: a green suite that never touches the behaviour under test satisfies "it ran" and proves nothing. The rule above still binds every skill that *generates* a checklist — `write-pr-description`, `create-user-story`, `review-pr` — because generating is not executing, however sure the author feels.
 
   **A generator must not erase a tick it finds.** Regenerating a checklist over one that a verification pass has ticked destroys the evidence and cannot be undone, since ADO keeps no revision history for a description. Carry the existing state across the regeneration, or leave the section alone and say so.
-
----
-
-## 18. Cross-plugin delegation
-
-`${CLAUDE_PLUGIN_ROOT}` always resolves to the plugin that **owns the executing file** — it is plugin-local, and parent-directory relative imports across plugins are banned by `plugins/CLAUDE.md`. This forces two delegation mechanisms:
-
-- **Inside this plugin:** deterministic `Read ${CLAUDE_SKILL_DIR}/references/forge-ops.md`, reachable because it is this plugin's own file.
-- **From anywhere else — which is every caller:** load the `forge-ops` skill **by name**, plugin-qualified as `terylon-ado:forge-ops` when both adapters are enabled. Reference it by name only, **never with a path or `@`**, and never path into `terylon-ado` from another plugin's file: `${CLAUDE_PLUGIN_ROOT}` there resolves to the caller's own plugin, so the path silently points at a file that does not exist.
-
-**Consequence for shared docs:** there is no cross-plugin file path, so a shared reference cannot live as a path-imported doc across plugins. Centralizing it in the `forge-ops` skill (loaded by name) is the supported cross-plugin mechanism.
-
----
-
-## 19. Consumer index
-
-Every caller that delegates its ADO recipes to this file:
-
-- `create-pr`, `review-pr`, `write-pr-description`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist` and the `pr-reviewer` agent (all terylon-forge) — load this skill by name.
-- `create-user-story` (terylon-product) — loads `forge-ops` by name.
-- `create-feature` (terylon-product) — loads `forge-ops` by name; the one consumer of `attach-work-item-file`.
-- `develop` (terylon-dev) — loads `forge-ops` by name.
-
-Each caller still issues its own `mcp__ado__*` calls, each with `orgName`, following these recipes; delegation centralizes the **knowledge**, not the calls. The footer/version is always resolved by the calling skill (§16).
