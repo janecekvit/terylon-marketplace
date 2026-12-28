@@ -95,17 +95,3 @@ Runs for option 1 and for a confirmed discard, never for options 2 and 3. Run it
 ## The git rules still hold
 
 Every commit, push, merge, rebase and branch deletion in this skill needs **explicit user consent at the moment it happens**. Choosing an option from the menu is consent for that option, not for the next one. `main` is never merged into or pushed to directly.
-
-## Rationalizations, and what is actually true
-
-| Excuse | Reality |
-|---|---|
-| "Tests passed earlier" | run the suite on the tree being integrated |
-| "They obviously want it merged" | the menu exists because the decision is theirs |
-| "They seem done — I will offer to discard" | discard is not on the menu; only an explicit request puts it there |
-| "'Yeah, get rid of it' is confirmation enough" | only the typed word `discard` authorizes deletion |
-| "The PR is up, the worktree is clutter" | feedback gets fixed there; it stays until the work lands |
-| "This other worktree looks stale" | clean up only the path this marketplace created |
-| "The merged result is probably flaky" | a red merged result stops everything |
-| "The base is obviously the default branch" | confirm the fork point or ask |
-| "The push was rejected, force it" | the remote moved; investigate |

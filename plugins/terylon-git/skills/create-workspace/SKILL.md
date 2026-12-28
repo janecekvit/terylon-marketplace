@@ -13,10 +13,7 @@ allowed-tools: Bash(git *) Read Grep Glob
 Ensures feature work happens in an **isolated git worktree** on a new branch instead of in the
 current checkout. It detects existing isolation, prefers any native worktree tooling, and falls
 back to `git worktree add` into a project-local `.claude/worktrees/` directory — then optionally runs
-setup and reports where to work. This skill is **self-contained**: it depends on nothing but git,
-so it works in any Terylon product repo regardless of whether the superpowers plugin is installed.
-It is inspired by the superpowers `using-git-worktrees` skill but reimplements the create flow with
-Terylon conventions (the `feat/<name>` branch prefix) and the Claude-Code cwd-reset caveat baked in.
+setup and reports where to work. It depends on nothing but git.
 
 ## Usage
 
@@ -129,44 +126,20 @@ Print:
 ```
 Workspace ready: <path>  (as reported by the tool that created it)
 Branch: <branch>  (base: <base-ref>)
-Open it: git -C <path>  (see Common mistakes on cwd-reset)
+Open it: git -C <path>  (see Working in the worktree)
 ```
 
 Report the **actual** branch and path, not the ones from Step 1 — under a native tool (Step 2a) both
 may differ from what was requested. A report that echoes the request instead of the result is how a
 normalized branch name goes unnoticed until cleanup fails.
 
-## Common mistakes
+## Working in the worktree
 
-- **cwd-reset:** in Claude Code the shell working directory is reset to the repo root (where Claude
-  Code launches) after each command, so `cd <worktree>` **does not persist** across Claude Code tool
-  calls. The worktree lives under the repo root at `.claude/worktrees/<slug>`, so refer to it by that
-  **repo-root-relative** path and run git with `git -C .claude/worktrees/<slug>` — never hardcode an
-  absolute machine path or rely on a persisted `cd`.
-- **Fighting native tooling:** never run `git worktree add` when a native worktree tool exists
-  (Step 2a) — it creates state the harness can't track.
-- **Renaming the branch a native tool created:** the normalized name (`worktree-feat+<slug>`) looks
-  wrong against the `feat/<slug>` convention, and renaming it to match is the obvious next move. It
-  is also the one that breaks cleanup — the tool still tracks the old name. Report the real name and
-  leave it alone; the convention binds Step 2b, not Step 2a.
-- **Nesting:** never create a worktree when Step 0 detected existing isolation — report and stop.
-- **Skipping the ignore check:** the project-local `.claude/worktrees/` must be gitignored **before**
-  creating it, or its contents pollute `git status`.
-- **Forced setup:** don't run a full build or baseline test suite in large repositories unless
-  `--setup` is passed or the user asks.
+**Address the worktree by path, never by a `cd` you expect to last.** In a subagent every command
+starts again in the directory the agent was given; in the main session a `cd` carries over only while it
+ends inside the project. Run git with `git -C .claude/worktrees/<slug>`, using the
+**repo-root-relative** path — never hardcode an absolute machine path.
 
 ## Verification
 
-- **Normal checkout create:** in a normal checkout, the skill creates `.claude/worktrees/<slug>` on branch
-  `feat/<slug>` from the detected base; `git worktree list` shows the new worktree.
-- **Already-isolated detection:** run from inside an existing linked worktree → the skill detects
-  isolation (Step 0) and stops without creating a nested worktree.
-- **Ignore safety:** in a repo where `.claude/worktrees/` is not yet ignored, the skill adds it to
-  `.gitignore` and surfaces the change for commit (does not commit silently). Verify the check
-  itself with `git check-ignore -q .claude/worktrees/` in a repo that *does* ignore it — it must exit 0.
-  Without the trailing slash it exits 1 even when the entry is present, which is the failure this
-  check is written to avoid.
-- **Flags honored:** `--branch`, `--from`, `--into` are respected; without `--setup`, no dependency
-  install runs.
-- **No external writes:** the skill performs only local git operations; nothing is posted to ADO or
-  any other service.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.
