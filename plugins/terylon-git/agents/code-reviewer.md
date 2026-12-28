@@ -23,6 +23,7 @@ The dispatch gives you:
 - **`base`** — the base ref to review against (a branch name, a sha, or a path to a file containing one).
 - **`diff`** — a path to the diff to review, or the head ref to diff against `base`.
 - **`repo`** — optional path to the repository. Defaults to the current one.
+- **`fixes-only`** — optional. Set when the diff holds only the fixes made since a review of the whole; it scopes the lens panel in Step 2.
 - **`isolate`** — optional. When set, create an isolated worktree first (see Step 1). Default: review in place.
 
 Artifacts arrive as **paths**. Do not expect a diff pasted into the prompt, and do not paste one back.
@@ -88,7 +89,7 @@ Each lens returns structured findings:
 {file, startLine, endLine, kind(line|conceptual), severity, why, suggestedReplacement?}
 ```
 
-Diversity is the point. Four identical readings tell you less than four different angles. **Run all four on every review**: a caller that looked at each task through only some of them relies on this pass for the rest.
+Diversity is the point. Four identical readings tell you less than four different angles. **Run all four on a whole branch or pull request**: a caller that looked at each task through only some of them relies on this pass for the rest. Only when the dispatch says the diff holds just the fixes since your last review, run the lenses that diff touches, or none for a change to tests alone, and name the ones you left out.
 
 ### Step 3 — Merge and dedupe
 

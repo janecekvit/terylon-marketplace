@@ -144,7 +144,7 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
 
 After the last task, **return `CONTINUE <ledger-path> review-0` and stop.** A whole-branch review reads the entire diff, and doing that inside an instance that has just carried every task through is the most expensive shape this loop can take. The next instance starts on the branch with a clean context and reviews it properly.
 
-Then review the branch as a whole rather than task by task: dispatch **`Agent(terylon-git:code-reviewer)`** with the detected base ref and the branch diff. It needs nothing but git, so a pull request changes nothing about it: dispatched by you it has room for its lenses and skeptics, and below `pr-reviewer` it would not.
+Then review the branch as a whole rather than task by task: dispatch **`Agent(terylon-git:code-reviewer)`** with the detected base ref and the branch diff, and in a later round with only the diff of the fixes since the last one, marked `fixes-only`. It needs nothing but git, so a pull request changes nothing about it: dispatched by you it has room for its lenses and skeptics, and below `pr-reviewer` it would not.
 
 **When a pull request is already open** — the dispatch handed you its URL — the findings may also belong on it. Write them unchanged to `docs/terylon/ledgers/<slug>-review-<N>.yaml`, name that file in the ledger, and then:
 
