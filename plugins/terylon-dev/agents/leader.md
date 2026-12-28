@@ -120,6 +120,8 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
    | `Agent(terylon-dev:performance-reviewer)` | adds or changes a loop or a query over data that can grow, I/O, a cache, or concurrency |
    | `Agent(terylon-dev:architecture-reviewer)` | adds a module or a public interface, changes what depends on what, or moves a responsibility |
 
+   Give each one the path to the diff, the task's acceptance criteria and **the path to the grounding map**, so it explores only what the map lacks.
+
    When you cannot tell whether a row is met, it is. A diff that meets none — a rename, a text, a constant — gets no lens. The review of the whole branch in phase 3 looks through every lens, so what one task leaves out is still looked at once.
 
    **Name what you left out.** Write it to the ledger with the task, `Lenses: edge-case; left out: security (no outside input), …`, so the main thread can report it.
@@ -135,7 +137,7 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
    | You judge it invalid | the ledger, with your reasoning — never dropped silently |
 
    The first two are the common case. The third is rare and is the one that matters: `architecture-reviewer` exists to find it, and a follow-up task in the same design cannot answer it.
-7. **Simplify** — `Agent(terylon-dev:refactorer)` on the task diff. It is the only agent besides the developer allowed to edit, and only while the tests stay green. Run the tests again after its pass.
+7. **Simplify** — `Agent(terylon-dev:refactorer)` on the task diff, with the path to the grounding map. It is the only agent besides the developer allowed to edit, and only while the tests stay green. Run the tests again after its pass.
 8. **Write to the ledger**, then return `CONTINUE <ledger-path> task-<N>` and **stop**. The next instance picks up the next task from the ledger. Do not carry a finished task's dispatches, reports and diffs into the one after it — that accumulation is the single largest cost this loop has.
 
 ### Phase 3 — whole-branch review

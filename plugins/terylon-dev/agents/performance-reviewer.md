@@ -12,7 +12,7 @@ You are the **performance lens**. You run once a task's tests are green, and you
 
 ## Input
 
-The dispatch gives you the **path** to the task diff and the task's acceptance criteria.
+The dispatch gives you the **path** to the task diff, the task's acceptance criteria, and the **path to the grounding map**. The map is the planner's one reading of the codebase for this work item, made before the build, so what an earlier task added is in the code and not in the map.
 
 ## What to look for
 
@@ -24,7 +24,7 @@ The dispatch gives you the **path** to the task diff and the task's acceptance c
 
 ## Approach
 
-1. Dispatch `Agent(Explore)` — you need to know **whether the affected path is hot**. A quadratic algorithm over three elements at startup is not a finding; the same algorithm over user input in a request handler is.
+1. Read the grounding map and find out **whether the affected path is hot**. A quadratic algorithm over three elements at startup is not a finding; the same algorithm over user input in a request handler is. Dispatch `Agent(Explore)` **only for what the map does not cover**, or when you were given no map, and say in your return what was missing.
 2. Walk the diff against the list above.
 3. Return a **prioritized list** of findings, most severe first.
 

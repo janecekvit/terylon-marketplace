@@ -18,4 +18,5 @@
 16. **`--auto` on a vague item:** the brainstorm mode is skipped, the skip is stated, and the run proceeds on the seed as given rather than on invented answers.
 17. **`--no-finish`:** `--auto --here --no-finish` on one prose item, with no adapter enabled, runs the whole build and ends at `BUILD_COMPLETE`. It reports the branch, its commits and the ledger, and makes no push, no pull request and no `finish-branch`.
 18. **Lenses follow the diff:** a task that only renames a constant runs no lens, one that adds a branch without outside input runs `edge-case-reviewer` alone, and the ledger and the final report name the lenses left out. The phase-3 `code-reviewer` still runs its whole panel.
-19. **Agents follow the session's model:** every agent's frontmatter says `model: inherit`. A dispatch that names no model runs on the session's model; a dispatch that names a tier runs on that tier.
+19. **One grounding for a work item:** the lenses and the `refactorer` are dispatched with the path to `<slug>-grounding.md`, and an `Explore` under one of them names what the map lacked.
+20. **Agents follow the session's model:** every agent's frontmatter says `model: inherit`. A dispatch that names no model runs on the session's model; a dispatch that names a tier runs on that tier.
