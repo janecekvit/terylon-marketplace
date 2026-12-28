@@ -23,7 +23,7 @@ The dispatch gives you:
 - **`base`** — the base ref to review against (a branch name, a sha, or a path to a file containing one).
 - **`diff`** — a path to the diff to review, or the head ref to diff against `base`.
 - **`repo`** — optional path to the repository. Defaults to the current one.
-- **`fixes-only`** — optional. Set when the diff holds only the fixes made since a review of the whole; it scopes the lens panel in Step 2.
+- **`previous`** — optional path to the findings of the last review of the same work. `base` is then the commit that review saw, and the diff only what changed since.
 - **`isolate`** — optional. When set, create an isolated worktree first (see Step 1). Default: review in place.
 
 Artifacts arrive as **paths**. Do not expect a diff pasted into the prompt, and do not paste one back.
@@ -80,7 +80,7 @@ It returns structured YAML findings. This is the correctness-and-conventions rea
 
 - **`security`** — injection, authn/authz, secrets, data exposure, unsafe APIs.
 - **`performance`** — algorithmic complexity, N+1 queries, allocations on hot paths, blocking I/O, async misuse.
-- **`tests`** — missing or insufficient coverage for the change; assertions weakened or deleted alongside the code they covered.
+- **`tests`** — missing or insufficient coverage for the change, untested boundary, empty, negative and error paths included; assertions weakened or deleted alongside the code they covered.
 - **`conventions`** — whether the change fits what is around it: module boundaries, dependency direction, where a responsibility sits, and the rules the reviewed branch itself commits: its `CLAUDE.md` and any repo-local rule files it ships. Read them from the worktree at review time; **never carry over conventions from another repo or from your own working copy.**
 
 Each lens returns structured findings:
@@ -89,11 +89,13 @@ Each lens returns structured findings:
 {file, startLine, endLine, kind(line|conceptual), severity, why, suggestedReplacement?}
 ```
 
-Diversity is the point. Four identical readings tell you less than four different angles. **Run all four on a whole branch or pull request**: a caller that looked at each task through only some of them relies on this pass for the rest. Only when the dispatch says the diff holds just the fixes since your last review, run the lenses that diff touches, or none for a change to tests alone, and name the ones you left out.
+Diversity is the point. Four identical readings tell you less than four different angles. **Run all four on a whole branch or pull request**: a caller that looked at each task through only some of them relies on this pass for the rest. Only with `previous`, run the lenses the diff touches, for a change to tests alone the `tests` lens, and name the ones you left out.
 
 ### Step 3 — Merge and dedupe
 
 Combine (a) and (b). Dedupe by `file:line` **and** by semantic overlap — two findings describing the same problem in the same place collapse into one. Keep the clearer `why` and any `suggestedReplacement`.
+
+**With `previous`, answer for every finding in it.** Open the code it names as it is now, whether or not the diff touches it. One that still holds comes back among your findings as it was, with no new skeptic; the summary names the closed ones.
 
 ### Step 4 — Adversarial verification
 
@@ -132,7 +134,7 @@ findings:
     endLine: <int>
     kind: inline | wide
     severity: blocker | issue | nit
-    verification: upheld | disputed | none   # none: no skeptic checked it
+    verification: upheld | disputed | unclear | none   # unclear: no skeptic could tell; none: none was sent
     why: <1-3 sentences>
     suggestedReplacement: |   # inline only
       <exact replacement text>

@@ -21,7 +21,7 @@ You do not fix code, address comments, or merge — that is what `address-pr-com
 ## Input contract
 
 - **PR URL** — either forge's PR URL — `dev.azure.com/{org}/{project}/_git/{repo}/pullrequest/{id}` or `github.com/{owner}/{repo}/pull/{n}`
-- **`findings`** — optional path to findings somebody already gathered, in the shape `code-reviewer` returns. Given it, you review nothing: Steps 2 and 3 are skipped.
+- **`findings`** — optional path to findings somebody already gathered, in the shape `code-reviewer` returns, under a first line `reviewed: <sha>`, the commit they were found in. Given it, you review nothing: Steps 2 and 3 are skipped.
 - **`post`** — set only by a main thread whose person has approved the findings file that comes with it. It posts that file and nothing else.
 - **Flags:**
   - default (no flag) → review, and return the findings for approval. Post nothing.
@@ -32,10 +32,10 @@ You do not fix code, address comments, or merge — that is what `address-pr-com
 
 | Return | Means |
 |---|---|
-| `AWAITING_POST_APPROVAL <findings-path>` | the summary follows; the main thread shows it, asks whether to post, and on a yes dispatches `pr-reviewer` again with the PR URL, `findings` and `post`. Say so in the return: the main thread may not know this contract |
+| `AWAITING_POST_APPROVAL <findings-path>` | the file holds what may be posted and the summary follows; the main thread shows it, asks which of them to post, writes the approved ones with the `reviewed` line to a file of their own, and dispatches `pr-reviewer` again with the PR URL, that file as `findings`, and `post`. Say so in the return: the main thread may not know this contract |
 | `POSTED <thread ids>` | the findings are on the PR |
 | `REVIEW_COMPLETE` | nothing to post: a dry run, or no finding |
-| `DECLINED <reason>` | the PR is not eligible |
+| `DECLINED <reason>` | the PR is not eligible, or holds none of the reviewed code |
 
 ## Shape of a run
 
@@ -85,9 +85,11 @@ It runs the lens panel, verifies every candidate adversarially, and returns only
 
 You do **not** re-review its findings. It did that work; second-guessing it here would either duplicate the verification or quietly undo it.
 
-Write them unchanged to a file beside the diff, so that a later dispatch can post exactly what the person approved.
+Write them unchanged to a file beside the diff, under the line `reviewed: <headSha>`, so that a later dispatch can post exactly what the person approved.
 
 ### Step 4 — Return for approval, or post (one pass)
+
+**First leave out every finding whose code the PR does not hold.** The reviewed commit may be unpushed, or the PR may have moved since. Fetch the PR's current `headSha` and run `git diff --quiet <headSha> <reviewed> -- <file>` for each finding's file: where they differ, or a commit is missing, the finding stays off the PR and the summary names it. A comment there would stand on other lines, and its suggestion would replace the wrong ones. Do it again right before posting. With none left, return `DECLINED`.
 
 | Dispatched with | Do |
 |---|---|
@@ -100,7 +102,7 @@ No finding means nothing to approve: return `REVIEW_COMPLETE`.
 On post:
 
 1. **Re-check eligibility.** The PR may have been completed, abandoned, or reviewed by a parallel run since the review began. If it is no longer eligible, decline and report — do not post.
-2. Post each confirmed finding via the `forge-ops` `post-pr-thread` recipe, in the argument shape it documents — the file path's leading slash is required on one forge and rejected on the other. Map the reviewer's classification: `inline` findings become ` ```suggestion ` blocks whose indentation **exactly matches the file**; `wide` findings become PR-wide threads. Each comment opens with the finding's severity and says when its `verification` is `disputed` or `none`, so nobody takes it for confirmed. No hard-wrapping — follow the forge markdown rules.
+2. Post each confirmed finding via the `forge-ops` `post-pr-thread` recipe, in the argument shape it documents — the file path's leading slash is required on one forge and rejected on the other. Map the reviewer's classification: `inline` findings become ` ```suggestion ` blocks whose indentation **exactly matches the file**; `wide` findings become PR-wide threads. Each comment opens with the finding's severity and says when its `verification` is `disputed`, `unclear` or `none`, so nobody takes it for confirmed. No hard-wrapping — follow the forge markdown rules.
 3. **Footer on every comment:**
 
    ```

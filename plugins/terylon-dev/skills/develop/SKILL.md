@@ -129,7 +129,7 @@ docs/terylon/
 │                <slug>-design.md      the design (planner)
 ├── plans/       <slug>.md             the implementation plan (planner)
 ├── ledgers/     <slug>-ledger.md      leader loop state
-│                <slug>-review-<N>.yaml  the findings of a review round, when a pull request is open
+│                <slug>-review-<N>.yaml  the findings of a review round and the commit it saw
 └── monitoring/  <session>-tokens.md   per-run token spend (measure-token-spend, Gate 3)
 ```
 
@@ -188,13 +188,15 @@ By default, ensure an isolated worktree: invoke **`create-workspace "<slug>"`** 
 
 Dispatch **`Agent(terylon-dev:leader)`** with **paths** — seed-spec, ledger, and the `--auto` flag if set. Never send file contents in the prompt.
 
+**Every dispatch also names the branch's open pull request, if it has one**: the one the user gave, or, on a branch that existed before this run and with an adapter enabled, the open one `list-pull-requests` returns for it.
+
 Handle the return:
 
 | Return | What to do |
 |---|---|
 | `CONTINUE <ledger> <boundary>` | **Re-dispatch `leader` immediately. Ask the user nothing.** It has taken a boundary its ledger already covers, so there is no decision here and no artifact to show. Name the new dispatch `leader-<slug>-<boundary>` so the run's spend record attributes to a phase. |
 | `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion`, grouped as in the intake, write the answers into the seed-spec, re-dispatch `leader`. |
-| `AWAITING_APPROVAL <path> <what>` | **Gate 1** — show the user the artifact's contents and wait for approval or edits. Once approved, re-dispatch `leader` with the approved artifact. This can arrive **mid-build**, not only after the first plan: a review finding that invalidates the design sends `leader` back to `planner`, and a materially changed plan returns here rather than proceeding on a plan the user never saw. Say which finding forced it. **When `<what>` is posting findings to a pull request**, ask whether to post them; on a yes dispatch `Agent(terylon-forge:pr-reviewer)` with the PR URL, the path as `findings`, and `post`. Then re-dispatch `leader` with the ledger, whatever the answer was. |
+| `AWAITING_APPROVAL <path> <what>` | **Gate 1** — show the user the artifact's contents and wait for approval or edits. Once approved, re-dispatch `leader` with the approved artifact. This can arrive **mid-build**, not only after the first plan: a review finding that invalidates the design sends `leader` back to `planner`, and a materially changed plan returns here rather than proceeding on a plan the user never saw. Say which finding forced it. **When `<what>` is posting findings to a pull request**, ask which of them to post, write those with the file's `reviewed` line to a file of their own beside it, and dispatch `Agent(terylon-forge:pr-reviewer)` with the PR URL, that file as `findings`, and `post`; on a no, dispatch nothing. Then re-dispatch `leader` with the ledger **and the answer**. |
 | `BUILD_COMPLETE <ledger>` | Tell the user which review lenses the tasks left out and why, from the ledger, in one line, and name any findings file that was not posted to an open pull request. Continue to step 6. |
 | `BLOCKED <reason>` | Show the reason to the user and ask how to proceed. |
 

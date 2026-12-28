@@ -59,7 +59,7 @@ A review that returns findings starts a fix round. **Five rounds, and the escala
 | 1-3 | a fresh implementer on the session's model, briefed with the findings and the path to the task's report |
 | 4-5 | a fresh implementer on a model at least one tier above the one that got stuck |
 
-Each round is followed by a **scoped re-review** of the fix diff only, through the lenses that diff touches — not a re-review of the whole task.
+Each round is followed by a **scoped re-review** of the fix diff only, through the lenses that diff touches and the lens of every finding still open, which answers for its finding *closed* or *open* — not a re-review of the whole task.
 
 **When round 5 still leaves findings open, adjudicate each one.** A finding that is load-bearing stops the run: report blocked, with the ledger path and the surviving findings. Findings that are not load-bearing are parked in the ledger **with the ruling and its reasoning**, and the task completes.
 
@@ -69,7 +69,7 @@ Repeating a round that is not converging is the failure this bound exists to pre
 
 **The session's.** Every agent inherits it, so a dispatch names no model: whoever started the run chose the model for the work, and a controller that picks a cheaper one for a task it judges mechanical usually pays for it in turns.
 
-**A higher tier is an escalation for an agent that is stuck**, and rounds 4-5 above are where it happens. Name the model in that one dispatch. When the session already runs on the highest tier there is, the round keeps it.
+**A higher tier is an escalation for an agent that is stuck**, and rounds 4-5 above are where it happens. Name the model in that one dispatch. When the session already runs on the highest tier there is, nothing is left to raise: skip rounds 4-5 and adjudicate after round 3.
 
 ## A long run is itself the cost, whichever agent is having it
 
