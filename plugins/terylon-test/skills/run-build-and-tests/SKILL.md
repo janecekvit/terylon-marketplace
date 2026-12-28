@@ -51,6 +51,7 @@ What follows from that:
 
 - **Show the command before running it.** It goes in the side-effect announcement and in `detected`, verbatim, so a reader sees what was executed rather than that something was.
 - **Run it as declared. Never compose around it.** No extra flags, no shell chaining, no wrapping it in something that changes what it does. If it cannot be run as written, report `none found` and why.
+- **A watcher never returns.** Where the repository declares a single-shot form beside a watching one, that is the test command; where it declares only a watcher, the command cannot be run as written.
 - **A command is not a licence.** The side-effect contract still binds it: tracked files never, ignored build output declared, everything else outside the repository. A declared script that installs, publishes, deploys, or writes outside the build output is a **finding, not a step** — report it and do not run it.
 - **When the branch is not one the user controls**, say so in the announcement. Running a stranger's build is a decision the caller should make knowingly, not one this skill makes for them by default.
 
@@ -109,21 +110,6 @@ unavailable: <the capability or command that was missing, or absent>
 
 Report what ran, never what it means. No tick, no "verified", no verdict about the claim. The runner's own `passed`/`failed` counts are quoted as the runner's output — that is reporting what came back, not judging the claim. `verify-test-plan` decides.
 
-## Common mistakes
-
-- **Guessing a command the repository does not use.** A green `npm test` in a repo whose real gate is `npm run verify` verifies nothing and reports success.
-- **Invoking the test command after a build entry with a nonzero `exitCode`.** The test target commonly depends on build output; running it anyway wastes the run and returns a result the caller cannot use.
-- **Returning counts without case names.** The engine cannot ask whether the claim was covered, so the claim gets ticked on the strength of an unrelated suite.
-- **Letting an install rewrite a lockfile.** That is a tracked-file mutation of the repository under test, and it survives the run.
-- **Reporting a verdict.** "The claim holds" is not this skill's sentence to write.
-- **Leaving a watcher running.** A test command in watch mode never returns and the run hangs; use the single-shot form.
-
 ## Verification
 
-1. **Declared script wins:** in a repo whose `CLAUDE.md` names a test command and whose `package.json` also declares one, the report's `detected.source` reads `CLAUDE.md` and the command is that one.
-2. **No stack:** in a repo with no marker file and no `CLAUDE.md` command, `buildCommand` and `testCommand` both read `none found`, no command is invoked, and nothing is guessed.
-3. **Build failure stops the sequence:** after a build entry whose `exitCode` is nonzero, `runs[]` carries no entry for the test command — that absence, next to the build entry's own nonzero `exitCode`, is what distinguishes "tests never ran" from "tests ran and failed".
-4. **Case names:** after a suite run, `cases.names` is non-empty and its length is consistent with `cases.total`.
-5. **Repository untouched:** `git status --porcelain` before and after are identical, and `repoUnchanged` reads `true`.
-6. **Announcement:** the side-effect block appears before the first command, and again in the return with what actually happened.
-7. **No verdict:** the report contains no tick, no "verified", and no statement about whether a claim holds.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

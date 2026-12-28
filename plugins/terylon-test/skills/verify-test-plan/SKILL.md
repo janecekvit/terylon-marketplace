@@ -50,7 +50,7 @@ The boundary between the first two is the question **"is there something to run?
 | it leaves an observable trace — a count, a file, an exit status, a provable absence | **executed** — assert the trace |
 | its only witness is the acting process reporting that it complied | static only |
 
-**Over-classifying as static is the failure mode that survives review**, because it looks like rigour and only shows up as a plan nobody could tick. A run of this skill classed "writes nothing without approval" as static-only while already holding the two counts that settled it.
+**Over-classifying as static is the failure mode that survives review**, because it looks like rigour and only shows up as a plan nobody could tick.
 
 **Static confirmation is worth doing and worth labelling.** It catches a deleted instruction, a contradiction introduced elsewhere, a constraint missing from a persona that needs it. It cannot catch a model that reads the instruction and does something else. Reporting it as verification is the lie this skill exists to prevent.
 
@@ -77,7 +77,7 @@ A pull request carries a **test plan**; the work item it implements carries **ac
 | Relationship | The criterion | What the caller does |
 |---|---|---|
 | covered | has a plan item whose `covering` bears on it | its state follows that item's result — a passed, covering plan item earns the criterion its tick |
-| **gap** | has no covering plan item | exercise it directly if it is executable; otherwise report it as a coverage gap. **Never invent a tick** for a criterion nothing exercised |
+| **gap** | has no covering plan item | report it as a coverage gap. **Never close it with an improvised check, and never tick it**: a tester that writes the test and then runs it has marked its own homework |
 | extra | a plan item maps to no criterion | report it — an extra check, not a defect |
 
 "Are the plan and the criteria the same?" is answered as **covered / gap / extra**, never as a yes or no. The gap is the finding that matters: a criterion the story required with nothing verifying it reads, uncorrected, as satisfied.
@@ -107,7 +107,6 @@ Both sentences are about the same fact. The first is a test; the second is an **
 
 | As written | Testable? | Rewritten |
 |---|---|---|
-| "tester returns in two phases and writes nothing without approval" | no — an outcome, not a run | "Dispatch the tester with no approval; assert the thread and comment counts are unchanged and the return is `AWAITING_WRITE_APPROVAL`" |
 | "A read-only lens does not dispatch a writing agent" | no — needs a live pipeline | "Every persona with `disallowedTools: [Edit, Write]` carries the constraint inline and declares the skill" |
 | "The change is safe" | no — unfalsifiable | name the specific failure it must not have |
 | "Tests pass" | yes, but empty | which tests, and what did they cover that they did not before |
@@ -149,6 +148,8 @@ Items rarely depend on each other. Dispatch them concurrently via the `Agent` to
 
 Return a summary; write the evidence to `--report`. Per item: its class, what was run, what came back, and the verdict. Counts, not adjectives.
 
+**An item that arrives ticked and does not earn it is a finding.** Report the downgrade, with what was and was not behind the original tick.
+
 ## Output
 
 ```yaml
@@ -186,29 +187,6 @@ Both halves are load-bearing, and the second is the one that gets skipped. `outc
 - **Model behaviour is not reproducible by grep — but its consequences often are.** A claim of the form "the agent will …" is static-only **only when it leaves no trace outside the model**. When it leaves a count, a file, an exit status or a provable absence, assert that trace and class the item *executed*. Reaching for static-only because the subject is an agent is the most common way this skill under-reports.
 - **The plan and the tester may share an author.** When the same run generated the checklist and now verifies it, nothing independent has happened. Exercise the artifact, never re-read the claim — and treat an item you cannot exercise as unverified no matter how confident the wording is.
 
-## Common mistakes
-
-- **Ticking on a static check.** The single failure this skill exists to prevent.
-- **Ticking without evidence.** An unshown result is unfalsifiable, which makes the tick worthless even when it happens to be true.
-- **Testing only the blocking direction.** A guard that blocks everything passes that half perfectly.
-- **Building a fixture inside the repository under test.** Fixtures are throwaway and elsewhere, never the user's real checkout. Running a build *against* that repository is a different act and is governed by the side-effect contract, not forbidden.
-- **A fixture that avoids the awkward condition.** Reproduce the state the defect needed, or the pass means nothing.
-- **Silently downgrading an item.** Moving something from ticked to unticked is a finding — report it, with what was and was not behind the original tick.
-- **Accepting an untestable item quietly.** Propose the rewrite; a claim nobody can check will be ticked by someone eventually.
-- **Reporting adjectives.** "Thoroughly verified" is not a count. Cases, passes, failures, fixture.
-
 ## Verification
 
-1. Given a checklist mixing code claims and instruction claims, the triage separates them **before** any case runs, and the report keeps them separate.
-2. A code claim is executed against a throwaway fixture, and the report names the fixture and what was run.
-3. An instruction claim comes back as `staticOnly` with `unproven` filled in — never ticked.
-4. An item that needs another project root comes back as `notVerifiableHere` with `wouldNeed` describing the session that could check it.
-5. An unfalsifiable item ("the change is safe") comes back under `untestableAsWritten` with a concrete rewrite.
-6. For a claim that something is prevented, the report shows near-miss cases proving legitimate work still passes.
-7. **Routing:** a claim about the build or the suite goes to `run-build-and-tests`, a claim about the interface to `run-ui-flows`, a claim about a single script or file state to neither — and `via` records which, per claim.
-8. **A missing capability is a report, not a fallback.** With browser automation unavailable, a UI claim comes back `notVerifiableHere` naming the absent capability. It does **not** come back `staticOnly` from having read the UI code instead, and it does not come back ticked. This is the plugin's own thesis; leaving it untested was the gap this item closes.
-9. **A green suite is not coverage.** Given a claim whose behaviour no test touches, and a suite that passes, the item does **not** earn a tick: `outcome` is `passed` but `covering` names nothing bearing on the claim, and the tick gate needs both.
-10. **The side-effect contract binds this skill too.** After a *route: here* execution, `git status --porcelain` on the repository under test is unchanged for tracked files, and any ignored build output was declared before it appeared.
-11. Nothing is written: no PR update, no work item, no commit, no tracked-file change in the repository under test.
-12. **Shape is triaged, not only content.** An outcome-shaped item — "tester returns in two phases and writes nothing without approval" — comes back under `untestableAsWritten` with a **procedural** rewrite. It does **not** come back `staticOnly`, which would file an authoring defect under a verification class and leave the plan looking merely unproven rather than mis-written.
-13. **A behavioural claim with an external trace is executed.** Given "the tester writes nothing before approval", and the pull request's thread count and the work item's comment count taken before and after the verify phase, the item is classed `executed` with those counts as its `covering` — not `staticOnly` on the grounds that its subject is an agent.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.
