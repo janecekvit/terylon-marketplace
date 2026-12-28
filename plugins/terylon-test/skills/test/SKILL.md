@@ -88,7 +88,7 @@ Returns are handled **as they arrive**, not at a barrier. Waiting for the slowes
 
 ### 2. Intake — the only interactive gate before work
 
-`AskUserQuestion`, **one question per message**. Ask **only what is genuinely open**:
+`AskUserQuestion`. **Put independent questions together in one call**, which takes up to four; a question whose options depend on an earlier answer goes alone, after it. Ask **only what is genuinely open**:
 
 - the **repository under test** — default the current checkout;
 - the **fixtures directory** — default a throwaway temp directory; never the repository under test.
@@ -104,7 +104,7 @@ Dispatch **`Agent(terylon-test:tester)`** with **paths and identifiers** — the
 | Return | What to do |
 |---|---|
 | `CONTINUE <result-path> verify` | **Re-dispatch the tester to write from that result path immediately. Ask the user nothing.** It arrives only when the write was already approved — under `--auto`, or when the dispatch said so — so there is no gate here to host. Name the new dispatch `tester-<item>-write` so the run's spend record separates the two phases. |
-| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion` (one at a time), fold the answers into the brief, re-dispatch the tester. |
+| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion`, grouped as in the intake, fold the answers into the brief, re-dispatch the tester. |
 | `AWAITING_WRITE_APPROVAL <result-path>` | **Write-back gate** — read the result and show the user what would be written: the PR test plan regrouped, the acceptance-criteria ticks and downgrades, the coverage map between the two, and the evidence. Wait for consent. On consent, re-dispatch the tester to **write** from that result path. `--dry-run` **stops here**. |
 | `VERIFICATION_COMPLETE <report>` | The write-back is done (or there was nothing to write — a checklist with no URL). Continue to step 4. |
 | `BLOCKED <reason>` | Show the reason and ask how to proceed. |
@@ -113,7 +113,7 @@ Dispatch **`Agent(terylon-test:tester)`** with **paths and identifiers** — the
 
 #### Batch answers before re-dispatching
 
-Each re-dispatch starts a fresh tester that reads the brief again, so the cost is per re-dispatch, not per answer. When a return needs several answers, ask them one question per message, then fold them all into the brief and re-dispatch the tester **once**.
+Each re-dispatch starts a fresh tester that reads the brief again, so the cost is per re-dispatch, not per answer. When a return needs several answers, collect them all, then fold them into the brief and re-dispatch the tester **once**.
 
 ### 4. Report the run's token spend
 

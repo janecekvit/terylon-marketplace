@@ -2,7 +2,7 @@
 
 1. **Discovery:** `terylon-dev` appears in the marketplace; `/terylon-dev:develop` is in autocomplete; the agents `leader`, `planner`, `developer`, `debugger`, `refactorer`, and the four review lenses are dispatchable.
 2. **Frontmatter:** this skill has `AskUserQuestion`; the lenses have no `Edit`/`Write`; fan-out agents list bare `Agent` in `tools`; no `permissionMode`, `hooks`, `mcpServers`, or `disable-model-invocation` anywhere.
-3. **Dry-run to Gate 1** on a small story: intake asks → `leader` dispatches `planner` → `design.md` and `plan.md` appear with real file anchors and acceptance criteria as test cases → **stop**. No code.
+3. **Dry-run to Gate 1** on a small story: intake asks, independent questions in one `AskUserQuestion` → `leader` dispatches `planner` → `design.md` and `plan.md` appear with real file anchors and acceptance criteria as test cases → **stop**. No code.
 4. **Reuse:** `leader` runs `run-build-loop` (no hand-rolled per-task loop), `planner` emits the plan in the `write-plan` format, `create-workspace` handles isolation, `finish-branch` handles the finish and `create-pr` opens the pull request (no hand-rolled ADO recipes).
 5. **Gates:** no code before Gate 1; commit/push/PR only with explicit consent; never an automatic merge to the default branch.
 6. **Fan-out** with two work items and `--dry-run`: two seed-specs under distinct slugs, two worktrees on two branches, both leaders dispatched in **one** round, and **two** plans — neither item silently dropped. Every question and status line names its work item.

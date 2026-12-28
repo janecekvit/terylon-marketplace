@@ -3,7 +3,7 @@ name: brainstorm
 description: >-
   Use when an idea is still too vague to plan — "I want to build X", "we should probably…", a
   half-formed feature, or a work item whose description only restates its title. Grounds the idea in
-  the codebase, runs a one-question-at-a-time dialogue, writes a design document, and decomposes it
+  the codebase, runs a dialogue, writes a design document, and decomposes it
   into seed-specs that develop consumes. Also the second mode of develop's Gate 0. Optional flag
   --no-decompose.
 allowed-tools: Read Grep Glob Bash(git *) Write AskUserQuestion
@@ -35,7 +35,7 @@ Two callers, and the second is the important one:
 ```
 brainstorm (main thread — the only place that can ask the user)
 ├── 1  ground .......... read the repository BEFORE the first question
-├── 2  dialogue ........ AskUserQuestion, one question per message
+├── 2  dialogue ........ AskUserQuestion, independent questions together
 ├── 3  approaches ...... 2–3 with trade-offs, recommendation first
 ├── 4  design .......... presented in sections, approval after each
 ├── 5  write ........... docs/terylon/specs/<slug>-brainstorm.md
@@ -81,7 +81,7 @@ Then say, in one or two lines, what you found that bears on the idea. That state
 
 ### 2. The dialogue
 
-`AskUserQuestion`, **one question per message.** Ask only what is genuinely open.
+`AskUserQuestion`. **Put independent questions together in one call**, which takes up to four; a question whose options depend on an earlier answer goes alone, after it. Most of a design's questions do depend on each other, so expect more single ones here than in an intake. Ask only what is genuinely open.
 
 - **Lead with your recommendation.** Put it first and mark it, then the alternatives. A question with no recommendation pushes work back at the person who asked for help.
 - **Draw the options that have a shape.** An architecture, a layout, a call chain, a file tree — put an ASCII diagram in the option's preview rather than describing it in prose. The repo rule that *anything with a shape is drawn* applies to a question exactly as it applies to a document.

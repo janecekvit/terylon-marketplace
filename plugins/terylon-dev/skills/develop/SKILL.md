@@ -147,7 +147,7 @@ Gate 0 has **two modes**, and both end at the same place: the **approved seed-sp
 
 **Say which mode you took, in one line.** Both directions cost: an unnecessary brainstorm spends a dialogue on work that was already decided, and a skipped one sends `planner` at something nobody has defined. Announcing it lets the user overrule a misread before it spends anything.
 
-**Intake.** `AskUserQuestion`, **one question per message**. Ask **only what is genuinely open** — not what the story or the code already answers. Fold each answer back into the seed-spec. A seed-spec carrying a `brainstormed:` marker was already interrogated; ask only what it left open.
+**Intake.** `AskUserQuestion`. **Put independent questions together in one call**, which takes up to four; a question whose options depend on an earlier answer goes alone, after it. Ask **only what is genuinely open** — not what the story or the code already answers. Fold each answer back into the seed-spec. A seed-spec carrying a `brainstormed:` marker was already interrogated; ask only what it left open.
 
 **Brainstorm.** Load **`brainstorm`** (this plugin's own, by name). It grounds the idea, runs the dialogue, writes a design document, and returns **one or more** approved seed-specs. Then:
 
@@ -193,7 +193,7 @@ Handle the return:
 | Return | What to do |
 |---|---|
 | `CONTINUE <ledger> <boundary>` | **Re-dispatch `leader` immediately. Ask the user nothing.** It has taken a boundary its ledger already covers, so there is no decision here and no artifact to show. Name the new dispatch `leader-<slug>-<boundary>` so the run's spend record attributes to a phase. |
-| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion` (one at a time), write the answers into the seed-spec, re-dispatch `leader`. |
+| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion`, grouped as in the intake, write the answers into the seed-spec, re-dispatch `leader`. |
 | `AWAITING_APPROVAL <path> <what>` | **Gate 1** — show the user the artifact's contents and wait for approval or edits. Once approved, re-dispatch `leader` with the approved artifact. This can arrive **mid-build**, not only after the first plan: a review finding that invalidates the design sends `leader` back to `planner`, and a materially changed plan returns here rather than proceeding on a plan the user never saw. Say which finding forced it. **When `<what>` is posting findings to a pull request**, ask whether to post them; on a yes dispatch `Agent(terylon-forge:pr-reviewer)` with the PR URL, the path as `findings`, and `post`. Then re-dispatch `leader` with the ledger, whatever the answer was. |
 | `BUILD_COMPLETE <ledger>` | Tell the user which review lenses the tasks left out and why, from the ledger, in one line, and name any findings file that was not posted to an open pull request. Continue to step 6. |
 | `BLOCKED <reason>` | Show the reason to the user and ask how to proceed. |
@@ -206,7 +206,7 @@ Re-dispatching `leader` with `Agent(…)` starts a **new instance with fresh con
 
 So **do not avoid gates to save tokens**, and never let `--auto` suppress a `CONTINUE`: the flag removes the pause for the user, never the ending that keeps the cost down.
 
-**Batch the answers within one return.** Each re-dispatch pays again for re-reading the ledger and the plan. When a return needs several answers — every question in a `NEEDS_CLARIFICATION`, every edit at a gate — collect them all, one question per message, then **fold them into the seed-spec and re-dispatch once.** Across *different* work items the rule is the opposite: host each gate as it arrives and never barrier.
+**Batch the answers within one return.** Each re-dispatch pays again for re-reading the ledger and the plan. When a return needs several answers — every question in a `NEEDS_CLARIFICATION`, every edit at a gate — collect them all, then **fold them into the seed-spec and re-dispatch once.** Across *different* work items the rule is the opposite: host each gate as it arrives and never barrier.
 
 ### 6. Gate 3 — finish
 
