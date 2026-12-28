@@ -31,7 +31,7 @@ Set them in your **own** `~/.claude/settings.json` under `env`, never in a repos
 
 Once, in an interactive session: `/mcp` → `ado` → **Authenticate**, and finish the browser sign-in. On a remote box, forward the callback port first — `ssh -L 3118:localhost:3118 <box>` — and open the link in the PC's browser.
 
-**A headless run cannot sign in in a browser**: its token comes from Terylon's connector through its proxy (#337), not from this skill.
+**A headless run cannot sign in in a browser**: its token comes from Terylon's connector through its proxy, not from this skill.
 
 ## Why it is not in the plugin's `.mcp.json`
 

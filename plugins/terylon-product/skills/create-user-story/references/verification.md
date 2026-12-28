@@ -15,7 +15,7 @@
 5. Checkbox rendering — open the created story: the acceptance criteria appear as **interactive
    checkboxes**, not plain bullets, on either forge. Re-fetch via `forge-ops` `fetch-work-item` and
    confirm `acceptanceCriteria` comes back as the checklist that was sent, in markdown. If they render as
-   plain bullets, the item was written outside the recipe (see Common mistakes).
+   plain bullets, the item was written outside the `create-work-item` recipe.
 6. **A forge that does not carry a key** — on GitHub, pass `--story-points=5`. Expect the draft to name
    `planning` and `estimate` as not carried before the confirmation prompt, and the created issue to
    carry no invented label or milestone for either.

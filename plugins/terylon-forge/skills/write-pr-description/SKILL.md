@@ -42,9 +42,7 @@ can post it back via the `update-pr-description` operation.
 
 ## Platform mechanics — delegated to `forge-ops`
 
-The recipes this skill relies on (PR-URL parsing, resolving the repository id, fetching PR metadata, and the `update-pr-description` write shape) live in the **`forge-ops`** engine skill of whichever adapter `resolve-forge` names. Load it by name before the first platform call, and read its single source of truth:
-
-Load the skill `forge-ops` by name, plugin-qualified when both adapters are enabled.
+The recipes this skill relies on (PR-URL parsing, resolving the repository id, fetching PR metadata, and the `update-pr-description` write shape) live in the **`forge-ops`** engine skill of whichever adapter `resolve-forge` names. Load it by name, plugin-qualified when both adapters are enabled, before the first platform call.
 
 Delegation centralizes the *recipes* only — this skill still issues its own platform calls following those recipes. `forge-ops` never resolves or stamps this skill's footer — footer/version are resolved locally (see step 5).
 
@@ -82,9 +80,7 @@ git log --oneline $BASE_SHA..HEAD
 git diff --stat $BASE_SHA..HEAD
 ```
 
-**Two-dot (`A..B`)** is correct here — we want commits ahead of the base on this branch
-(author view). This differs intentionally from the triple-dot (`A...B`) used by the
-`code-review` engine in `terylon-git`, which shows the symmetric difference a reviewer sees.
+**Two dots are correct here**: `$BASE_SHA` is already the merge base, so this is the diff the pull request shows.
 
 If the diff is empty: report "no commits ahead of `<base>`" and stop.
 
@@ -147,7 +143,7 @@ Final shape:
 *🤖 Generated with [Claude Code](https://claude.ai/code) — write-pr-description@<plugin-version> · <model> / <effort>*
 ```
 
-`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. `<model>` is the model the run executes under (e.g. `opus-4.8`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
+`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. `<model>` is the model the run executes under (e.g. `opus-5.6`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
 
 ### 6. Branch on flags + mode
 
@@ -162,7 +158,7 @@ Final shape:
 
 **Re-fetch the PR metadata first.** Do not reuse the snapshot from step 2 — in default mode
 the wait for `push` is unbounded, and a CI bot appending a preview link during that gap
-would be overwritten by a description computed before it existed. the `update-pr-description` operation
+would be overwritten by a description computed before it existed. The `update-pr-description` operation
 replaces the entire field, and where the forge keeps no revision history for descriptions
 the loss is unrecoverable. One extra `fetch-pr-metadata` costs a second; the sibling
 `review-pr` re-checks at its own step 6 for the same reason.
@@ -177,9 +173,7 @@ region; everything else is preserved.
 | Contains the footer substring `Generated with [Claude Code]` but no sentinel | Legacy Claude-only description from an older skill version. Treat the whole description as the Claude region and replace it with the new (sentinel-wrapped) region. Match the version-less substring, not the full footer — the trailing `@<version> · <model> / <effort>` segment varies per run. |
 | Non-empty, neither sentinel nor footer | Mixed / non-Claude content (a CI block, a hand-written draft, a deploy bot post). **Append** the Claude region to the end of the existing description, preceded by a blank line. Do NOT overwrite. |
 
-The skill never destroys content it did not write. `--auto` is safe under this design —
-there is no longer an `overwrite` prompt because the design makes silent overwrites
-impossible. If the user genuinely wants to nuke a hand-written description, they edit the
+The skill never destroys content it did not write, which is why `--auto` is safe here. If the user genuinely wants to nuke a hand-written description, they edit the
 PR to remove the existing text first, then re-run.
 
 ### 8. Budget the region, measure it, then update
@@ -193,12 +187,12 @@ The description is read by a human in under a minute and **shares one small fiel
 | Constant | Value | What it is |
 |---|---|---|
 | `CAP` | the forge's limit, from `forge-ops` | 4000 on Azure DevOps, roughly 65 536 on GitHub. The write is **rejected** over the limit; it does not truncate, and nothing is posted. |
-| `FIELD_CEILING` | `CAP` − 100 | The 100 covers CRLF normalisation and a longer `<plugin-version>`. **Derive it; do not pin it.** Pinned at 3900 it silently imposes the Azure DevOps limit on a forge with sixteen times the room, and a pull request carrying a few thousand characters of CI output then refuses to post with the field almost empty. |
+| `FIELD_CEILING` | `CAP` − 100 | The 100 covers CRLF normalisation and a longer `<plugin-version>`. **Derive it; do not pin it** — a pinned 3900 would impose the Azure DevOps limit on a forge with sixteen times the room. |
 | `CI_RESERVE` | 700 | Held back for what CI appends to the same field **after** we post. |
 | `BUDGET` | 2500 | Nominal budget for the region. |
 | `FLOOR` | 400 | The smallest region that still says something: sentinel, a summary, one sentence, footer. |
 
-Let `FOREIGN` be everything in the current description **outside** the Claude region — the whole description on a first run, everything before the sentinel plus everything after the footer on a re-run. Read it from the metadata already fetched in step 2; no extra call.
+Let `FOREIGN` be everything in the current description **outside** the Claude region — the whole description on a first run, everything before the sentinel plus everything after the footer on a re-run. Read it from the description step 7 re-fetched, never from the step-2 snapshot.
 
 ```
 JOIN  = 2 if FOREIGN > 0 else 0          # the blank line between regions
@@ -266,43 +260,6 @@ decision, never a side effect of generating a description. Stop after posting (o
 
 Then, for PR-URL default mode: `Reply "push" to update PR #<id>.`
 For no-URL mode: `(Local-only — paste into your PR when you open it.)`
-
-## Common mistakes
-
-- **`A...B` instead of `A..B`** — three-dot is the reviewer diff (symmetric difference from
-  merge-base). For "what's new on my branch" use two-dot.
-- **Skipping `git fetch origin <base>`** — stale base ref produces a stale diff. Always fetch
-  before calling `merge-base`.
-- **Writing from a stale snapshot** — the description read in step 2 can be minutes or hours
-  old by the time the user says `push`. Re-fetch at step 7. Anything a CI bot appended in
-  between is gone otherwise, with no revision history to recover it from.
-- **Using `wc -m`** — locale-dependent, and under the UTF-8 reading it under-counts the footer emoji, so it can pass while the region is over. `wc -c` is the safe default.
-- **Budgeting the body instead of the region** — the sentinel and footer cost about 150 characters the forge counts too.
-- **Spending the budget on a file list** — the Files tab already has it.
-- **Deleting foreign content to make room** — it is not ours. When `B_eff` drops below the floor, print to chat and let the author decide.
-- **Skipping the length check** — the cap is counted over the whole field, and a long branch
-  easily exceeds it. The call fails cleanly, but only after the description was generated;
-  measure at step 8 and cut whole sections rather than discovering the limit on the write.
-- **Overwriting content outside the Claude region** — CI bots post preview links,
-  connection strings, and deploy timestamps to PR descriptions. Anything outside the
-  sentinel + footer pair belongs to someone else; preserve it verbatim.
-- **Stripping the sentinel or footer on re-run** — both markers are required for the
-  next re-run to locate the Claude region. Always emit both: sentinel at the start of
-  the region, footer at the end.
-- **Ignoring the repo's PR template** — if the repo has `.azuredevops/pull_request_template.md`,
-  the team expects that structure. Fill it; don't replace it with the built-in fallback.
-- **Using `HEAD` as the base ref** — `git merge-base HEAD origin/<base>` is the correct way
-  to find where this branch diverged from `<base>`. `HEAD` alone gives you nothing useful.
-- **Hard-coding the base branch** — repos disagree on whether the integration branch is
-  `main`, `master`, or `develop`. Detect it from `origin/HEAD` and fall back down the list;
-  never assume one name.
-- **Pre-checking test-plan items with `- [x]` or `✓`** — a tick nobody earned, and on one
-  forge one the reviewer cannot even clear. Always emit `- [ ]` and let the reviewer check
-  items off as they verify them.
-- **Hard-wrapping paragraphs / bullets in the generated description** — one forge renders
-  source line breaks verbatim, so wrapping at 72–80 chars produces visible choppy lines.
-  Emit one line per paragraph / bullet; let the renderer wrap. Harmless on the other forge,
-  so the stricter rule is the one to follow.
 
 ## Verification
 

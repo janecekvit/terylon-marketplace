@@ -123,8 +123,6 @@ Nothing measured yet.
 
 **The canvas is changed in the working tree, never committed.** The files reach the repository through the owner's own branch and pull request, like every other change; the run reports each path it wrote.
 
-**Terylon's canvas is the worked example**: `docs/architecture/terylon-architecture/`, a design board named `Design-<Slug>.dc.html`, placed on the *Design system* page in `canvas.json`, its token block written by `export/build-tokens.mjs`, the export by `export/build-export.mjs`, and the board listed in the README's *Design system* row. Its model board is `Design-Fewer-Layers.dc.html`, Feature 578's.
-
 ## 5. When a step fails
 
 **Every step either happens or is named in the run's report, with why and what is left.** A board that was not attached is never reported as attached, and a Feature that was created is never reported as failed because its board was not.

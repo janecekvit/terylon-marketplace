@@ -9,7 +9,7 @@ description: >-
 allowed-tools: Bash(git *) Read Grep Glob
 ---
 
-# Review Diff
+# code-review
 
 Review the diff of a branch against its base — the set of changes that would appear in a pull request. Works in **local mode** (working-tree / staged / branch-vs-base) and **PR mode** (explicit scope supplied by a sub-skill caller like `review-pr`).
 
@@ -79,7 +79,7 @@ Large diffs (>10 000 lines): batch by file using paths from `--stat`; state whic
 
 ## Output — human readable
 
-When invoked directly (no `--scope=pr`):
+When invoked directly (no `--scope`):
 
 ```markdown
 # Code Review: <scope description (e.g. unstaged / staged / branch vs <detected base>)>
@@ -124,29 +124,24 @@ findings:
       <exact replacement text>
 ```
 
-`review-pr` maps these findings to ADO inline-suggestion threads or PR-wide threads.
+`review-pr` maps these findings to inline-suggestion threads or PR-wide threads on the forge.
 
 ## When to use
 
 - Before pushing your branch — `/code-review` picks up unstaged or staged changes.
 - After staging but before committing — stage your files, then `/code-review`.
 - Before opening a PR — run on a clean working tree; the skill falls through to branch-vs-base against the detected base branch.
-- Reviewing someone else's PR via `review-pr` — don't call `code-review` directly; let the devops skill drive it with `--scope=pr`.
+- Reviewing someone else's PR via `review-pr` — don't call `code-review` directly; `review-pr` drives it with `--scope=pr`.
 
 **Not this skill:** Applying reviewer feedback from an existing PR → use `address-pr-comments`.
 
 ## Common Mistakes
 
-- **Reviewing only `+` lines** — regressions hide in removed null-checks, dropped validation, deleted tests.
 - **Flagging auto-generated files** — skip `*.Designer.cs`, `moc_*.cpp`, `.pb.cc`, EF migrations, scaffolded proxies, build outputs. State once that they are excluded.
 - **Generating findings for pure renames / moves** — note that once and move on.
-- **Substituting `A..B` for `A...B`** — two-dot shows the symmetric diff including base-branch commits; three-dot is what matches the PR diff.
 - **Skipping `git fetch`** before diffing against a remote base — you'll diff stale refs.
-- **Restating what conventions already enforce** — don't burn a finding on formatting or naming style that the surrounding code or `CLAUDE.md` already settles. Focus on what conventions cannot see.
 - **All-positive review** — if everything is fine, say so explicitly and still name one thing worth polishing.
-- **No positive observation** — every review should name at least one thing done well.
 - **Nitpick list longer than issues + suggestions** — prune. Review noise drowns signal.
-- **Large diff with no batching plan** — state the batches up front; don't silently truncate.
 
 ## When uncertain — echo
 

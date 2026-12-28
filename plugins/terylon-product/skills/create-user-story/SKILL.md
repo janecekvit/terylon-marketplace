@@ -50,12 +50,7 @@ does not carry, is the adapter's answer.
 - Platform mechanics (call shapes, where each key lives, field encodings, markdown rendering rules) are
   owned by the **`forge-ops`** engine skill of that adapter. **Load `forge-ops` by name** —
   plugin-qualified when both adapters are enabled — for the exact recipes before the first platform call.
-- **Cross-plugin reference — by name only, never by path.** `forge-ops` is in a different plugin than this
-  skill, so it MUST be loaded by its name `forge-ops` and never by a file path. `${CLAUDE_PLUGIN_ROOT}`
-  resolves to **`terylon-product`** (this plugin), NOT to `terylon-forge` — so building a path to the
-  engine's files under `${CLAUDE_PLUGIN_ROOT}` points at a file that does not exist here and will fail.
-  Relative parent-directory imports (paths that climb out of this plugin) are likewise banned. Loading
-  the engine by name is the only supported cross-plugin mechanism.
+  It lives in another plugin, so never build a path to it: `${CLAUDE_PLUGIN_ROOT}` here is `terylon-product`.
 - The skill runs inside the product repo it grounds against (`--repo` default = cwd).
 
 ## Forge mechanics — delegated to `forge-ops`
@@ -240,12 +235,18 @@ table where it clarifies>
 *🤖 Generated with [Claude Code](https://claude.ai/code) — create-user-story@<plugin-version> · <model> / <effort>*
 ```
 
+`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. `<model>` is the model the run executes under (e.g. `opus-5.6`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel the duplicate guard (step 6) scans for — everything variable sits after it.
+
 **Acceptance criteria** — the `acceptanceCriteria` key. Just the checklist, no heading (the adapter supplies one where the forge needs it):
 
 ```markdown
 - [ ] <testable, observable criterion>
 - [ ] <…>
 ```
+
+**Every box is unchecked**, even for a criterion you believe is already met, and no glyph such as `✓` stands in its place: a pre-checked box is a claim nobody verified, and on Azure DevOps a tick the reader cannot toggle.
+
+**Never hard-wrap, in any key.** Azure DevOps renders every source line break, so emit one continuous line per paragraph and per bullet, on both forges.
 
 **A criterion states an outcome. It never names a component, a file path, a command or a flag.**
 Those are implementation choices, and a criterion that names one goes stale the moment the
@@ -255,11 +256,6 @@ implementation moves — which it will, because the criteria are written before 
 Wrong:  - [ ] the tester invokes measure-token-spend and writes docs/terylon/monitoring/<session>-tokens.md
 Right:  - [ ] after a verification run, the run's token spend is reported per tier and written to the session's monitoring file
 ```
-
-This is not hypothetical. A story whose criterion named *the tester* as the caller was
-contradicted by the very pull request implementing it, because the call was placed in a skill
-instead — so the criterion was a defect while the code was correct, and a reader had no way to
-tell which of the two to trust.
 
 **The procedure belongs in the pull request's test plan, authored by whoever did the build.**
 Your criteria say what must be true; the plan says what was run to show it. Keep the two
@@ -283,34 +279,6 @@ Then, for default mode: `Reply "push" to create User Story under Feature #<id>.`
 For `--dry-run`: label the block "(dry-run — nothing will be created)".
 
 **Print the measured `## Summary` length against the 400-character cap** beside the draft, so a reader can see the budget was checked rather than assumed.
-
-## Common mistakes
-
-- **Skipping `## Summary`, or burying it** — it is mandatory and it goes first, above the opening paragraph. Its whole value is being the first thing on screen.
-- **Writing `## Summary` in code** — file paths, symbol and tool names belong below it.
-- **Trimming `## Implementation` to hit a budget** — only `## Summary` is capped. The grounded detail serves a different reader, which is why the two are separate sections.
-- **Leaving the paragraph after `## Summary` unheaded** — it belongs under `## Description`, or the short block visually runs on and the cap buys nothing.
-
-- **Hard-wrapping paragraphs / bullets** — Azure DevOps renders source line breaks verbatim; wrapping at
-  72–80 chars produces visible choppy lines. One continuous line per paragraph / bullet, on both forges.
-- **Pre-checking acceptance criteria with `- [x]` or `✓`** — a pre-checked box is a claim nobody
-  verified, and on Azure DevOps a tick the reader cannot toggle. Always emit `- [ ]`.
-- **Acceptance criteria show as plain bullets, not checkboxes** — the item was written outside the
-  `create-work-item` recipe, whose adapter writes every multiline key as Markdown. Follow the recipe
-  rather than calling the platform from memory; it is the single most common cause of missing checkboxes.
-- **Criteria in the wrong key, or in two** — they belong in `acceptanceCriteria`. Do not also put them
-  in `description`: two copies drift, and a reader cannot tell which one is current.
-- **Dropping a key the forge does not carry without saying so** — a requested estimate that silently
-  vanishes is a defect even though the write succeeded. Step 2a names every one before the write.
-- **Naming a platform field or tool here** — this skill names keys and operations. A field reference
-  copied into it is a second place to fix when the adapter changes, and it makes the skill one forge's.
-- **Un-grounded, vague implementation detail** — the distinctive value of this skill is real anchors.
-  Reference exact file paths / modules / data shapes from the Explore sub-agent, not generic prose. If
-  grounding failed, say so rather than inventing plausible-looking detail.
-- **Forgetting the parent link** — `create-work-item` sets the keys only; it CANNOT set the parent
-  relation. Skipping `link-work-item-parent` leaves the story orphaned (no parent Feature).
-- **Reversing the `link-work-item-parent` direction** — `child` must be the new story and `parent` the
-  Feature. Swapping them makes the Feature a child of the story.
 
 ## Verification
 

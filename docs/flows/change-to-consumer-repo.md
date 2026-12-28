@@ -15,7 +15,7 @@ An edit to a skill in this repository does nothing for anyone until seven things
   │ 3  BUMP plugins/<slug>/.claude-plugin/plugin.json#version            │
   │        │                     which digit: plugins/CLAUDE.md          │
   │        │                                                             │
-  │ 4  commit  (explicit user consent, every time)                       │
+  │ 4  commit and push the branch  (covered by the request for the work) │
   │        │                                                             │
   │ 5  pull request "Closes #N" ──▶ CI green ──▶ squash-merged to main   │
   │        │   by the maintainer; git-guard.js refuses any push to main  │
@@ -45,12 +45,12 @@ An edit to a skill in this repository does nothing for anyone until seven things
 |---|---|---|---|
 | 1 | Work starts from an issue, on a feature branch | the issue form and `CONTRIBUTING.md`; `.claude/hooks/git-guard.js` refuses `Edit` / `Write` and `git commit` while HEAD is on `main` | the branch rule loudly, at the tool call |
 | 3 | The version is bumped | **nothing** — it is a convention with no guard | **silently** |
-| 4 | Each commit has explicit consent | `git-workflow.md`, plus the hook | loudly |
+| 4 | Only requested work is committed, on its own branch | `git-workflow.md`; the hook refuses a commit on `main` | loudly on `main`, silently elsewhere |
 | 5 | `main` is reached only through a pull request, squash-merged by the maintainer once CI is green | the hook refuses **any** push targeting `main`, from any branch — including `git push origin HEAD:main`; GitHub's ruleset refuses a force push to `main` and requires a linear history; the repository allows squash merges only | loudly |
 | 6 | The consumer refreshes | `autoUpdate: true` in their `extraKnownMarketplaces` entry | silently, if the background fetch cannot reach GitHub |
 | 7 | The plugin is enabled | `enabledPlugins` in the consumer's `.claude/settings.json` | loudly — the skill is simply absent |
 
-Two hops fail silently, and they are the ones the runbook exists for.
+Hops 3 and 6 fail silently, and they are the ones the runbook exists for.
 
 ## How a change reaches `main`
 

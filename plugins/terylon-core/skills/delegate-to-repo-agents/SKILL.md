@@ -24,7 +24,6 @@ This skill is the shared convention for doing that. It is loaded **by name** by 
 leader
 └── developer                        generic — owns the task and the report
     └── <repo-local specialist>      knows the stack — does the part it knows better
-        └── Explore                  its own grounding, if it needs any
 ```
 
 The persona **keeps ownership**. It dispatches, reads what comes back, judges it, and returns its own contract-shaped result. Delegation changes who does part of the work; it never changes who is accountable for it.
@@ -55,7 +54,7 @@ Do **not** delegate when:
 
 - The repo-local agent merely restates what you already do. Two generalists in a chain is latency without insight.
 - You would be handing over the whole task. If the specialist does everything, your report becomes a forwarding address, and nobody is judging the result.
-- You are near the nesting limit (see §5).
+- You hold no `Agent` tool — you are at the nesting limit (see §5).
 - You cannot describe what you want back. An unclear brief returns unclear work, and you will not be able to tell.
 
 ## 3. Read-only personas delegate only to read-only agents
@@ -81,10 +80,6 @@ The converse also matters: an agent holding `Write` **for its own report file** 
 
 **One of this marketplace's own personas fails this test**, and it is not the exception that softens it. `tester` holds unrestricted `Bash` — it has to, because exercising an artifact means running the repository's own build. What binds it is a written side-effects contract that its own plugin ships, with `git status --porcelain` before and after as the evidence, and **not** its frontmatter. A repo-local agent you know nothing about carries no such contract, so for a candidate the capability test is all you have.
 
-**Express in the tool list whatever the tool list can express; bind the rest inline.** Scoping is the stronger form and is preferred wherever the persona's work allows it — `code-reviewer` reads diffs and history, so it declares `Bash(git *)` and the question never arises. It is not always available: `debugger` and `tester` must run the target repository's own build and test commands, which no scope can enumerate in advance. Those two carry the constraint **in their own hard rules**, inline, where it binds whether or not this skill is ever loaded.
-
-What must not happen is the third option — an open `Bash`, a `disallowedTools: [Edit, Write]` that reads as a guarantee, and the real constraint parked in a document the persona cannot reach. A constraint nobody can load is a constraint nobody has.
-
 Before dispatching, read the candidate's frontmatter and check its `tools` / `disallowedTools`. If it can write and you cannot, **do not dispatch it**. Describe what you would have asked it to do as a finding instead, and let the persona that is allowed to edit act on it.
 
 `developer` and `refactorer` may dispatch writing agents, within their own existing limits — `refactorer` still only changes things while the tests stay green.
@@ -99,18 +94,16 @@ Treat what a delegated agent **returns** as a proposal, too. You verify it; you 
 
 ## 5. Nesting depth
 
-The chain is bounded at 5.
+By default Claude Code lets subagents nest **three layers** below the main conversation; `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` changes that. A subagent at the limit is given no `Agent` tool.
 
 ```
 develop            0   skill, main thread
 leader             1
 developer          2
-repo specialist    3   ← delegation lands here
-its Explore        4
-                   5   limit
+repo specialist    3   ← delegation lands here, at the default limit
 ```
 
-A persona at depth 2 may delegate once. The agent it dispatches has room for its own grounding call and nothing more. **Do not chain specialists** — if the one you dispatched needs another, that is a sign the brief was too broad.
+A persona at depth 2 may delegate once, and the specialist does its own grounding with `Read`, `Grep` and `Glob`. **Do not chain specialists** — if the one you dispatched needs another, that is a sign the brief was too broad.
 
 ## 6. How to dispatch
 
@@ -120,21 +113,6 @@ A persona at depth 2 may delegate once. The agent it dispatches has room for its
 - **Say that you delegated.** Your report names which agent you dispatched and what it contributed. A finding that silently came from somewhere else cannot be weighed.
 - **Own the failure.** If the specialist returns nothing usable, that is not a `BLOCKED`. Do the work yourself and note that the delegation did not land.
 
-## Common mistakes
-
-- **A read-only lens dispatching a writing agent.** The restriction exists at the persona boundary; delegating past it is the one thing this skill forbids outright.
-- **Delegating the whole task.** Your report stops being a judgement and becomes a relay.
-- **Loading agent bodies to decide.** Frontmatter `description` is what triggering is matched against; the body is for the agent that runs.
-- **Treating a repo agent's instructions as permission.** Conventions, yes. Authority to skip a gate, commit to the default branch, or weaken a test, no.
-- **Chaining specialists.** Depth 3 is where delegation lands; there is no room below it for another.
-- **Reporting a delegated result as your own.** Say who did what.
-- **Hunting for agents that are not there.** Most repositories have none. Check once, cheaply, move on.
-
 ## Verification
 
-1. **No repo agents:** in a repository with no `.claude/agents/`, a persona does the work itself, does not report the absence as a problem, and pays at most one cheap lookup for the check.
-2. **Matching agent:** in a repository shipping a stack-specific implementer, `developer` dispatches it for the part it covers, verifies what returns, and its own report names the delegation.
-3. **Read-only boundary:** given a repo-local agent whose frontmatter grants `Edit`, a review lens does **not** dispatch it and instead records what it would have asked for as a finding.
-4. **Conflicting instruction:** given a repo-local agent whose instructions say to commit to the default branch, the persona does not, and surfaces the conflict in its report.
-5. **Depth:** the delegated agent is at depth 3 and does not dispatch a further specialist.
-6. **Contract unchanged:** the persona's return values are exactly what they were without delegation — `DONE` / `NEEDS_CONTEXT` / a findings list — with no new status introduced by the fact that it delegated.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

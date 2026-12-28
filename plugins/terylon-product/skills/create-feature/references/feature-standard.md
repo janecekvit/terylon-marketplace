@@ -3,7 +3,7 @@
 **Version:** 1.0
 **Last updated:** 2026-07-18
 
-This document is the single source of truth for the structure of Feature work items. It is edited directly in this repo; changes go through a PR.
+This document is the single source of truth for the structure of Feature work items. It is edited directly in this repo; changes go through a PR that raises the two header lines above and `terylon-product`'s version.
 
 ---
 

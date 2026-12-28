@@ -8,7 +8,7 @@ allowed-tools: Bash(node *) Read
 
 Reports what the remote Azure DevOps MCP server needs, says which is missing, and whether the user-scope server `ado` is registered exactly as the variables say.
 
-**It writes nothing and calls nothing.** `AGENTS.md` states the rule this follows: a driver names what is missing and refuses. Registering is the `connect` skill's, and whether the owner has signed in is what `/mcp` shows — `ado` connected, or *Needs authentication*. An OAuth token is nothing a script should read.
+**It writes nothing and calls nothing**: it names what is missing and refuses. Registering is the `connect` skill's, and whether the owner has signed in is what `/mcp` shows — `ado` connected, or *Needs authentication*. An OAuth token is nothing a script should read.
 
 ## Usage
 
@@ -33,7 +33,7 @@ Exit code is `0` when everything needed is present and the registration matches,
 
 - **It sets nothing** — not a variable, not the registration.
 - **It prints no id**, in any state; its report says *set*, never the value.
-- **It makes no request.** The old `--live` call proved a personal access token; there is none any more, and a sign-in is the person's, in `/mcp`.
+- **It makes no request.** A sign-in is the person's, in `/mcp`.
 
 ## Verification
 

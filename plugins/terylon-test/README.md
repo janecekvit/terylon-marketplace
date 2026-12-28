@@ -10,8 +10,6 @@ Anyone holding a checklist that decides something — a pull request's test plan
 
 A ticked box that nobody exercised is worse than an empty one. It reads as verified, it cannot be told apart from a real one, and in Azure DevOps a pre-checked box renders as a **static tick the reader cannot toggle** — so the false claim is also unfixable by the next person along.
 
-The plugin came out of doing this by hand on a real pull request. Of thirteen items, seven could be executed, five turned out to be instructions read by a model with nothing to run, and one could not be checked from that session at all. Four had already been ticked without a run behind them. The three-way split below is what fell out of that, not what was designed before it.
-
 ## The `/test` command
 
 Run a verification from the main thread:
@@ -76,7 +74,7 @@ When a pull request has a test plan **and** its linked work item has acceptance 
 | Relationship | Meaning | Handling |
 |---|---|---|
 | covered | a criterion has a plan item that bears on it | the criterion's state follows that item's result |
-| **gap** | a criterion has no covering plan item | exercised directly if possible; otherwise reported as a coverage gap — never a tick nobody earned |
+| **gap** | a criterion has no covering plan item | reported as a coverage gap — never closed by an improvised check, never a tick nobody earned |
 | extra | a plan item maps to no criterion | reported — an extra check, not a defect |
 
 Results reach the pull request through `update-pr-checklist` (the plan, regrouped) and the work item through `update-work-item-checklist` (the criteria, **annotated in place** — the author's structure is the contract, so it is not regrouped; every downgrade is named in a work-item comment).

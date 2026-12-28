@@ -2,9 +2,7 @@
 
 Every claim `SKILL.md` makes about the tooling is in one of the tables below. **A claim not in the first table has not been measured**, and the skill's prose should not be quoted as evidence for it.
 
-Measured on 2026-09-10 and 2026-09-11 in the `terylon-dev` session on the operator's own Debian host, Claude Code `2.1.268`, uid `10004`.
-
-**Everything below was measured while this skill was called `dispatch-unattended`.** It was renamed before it shipped, so no measurement is of a different thing — but the name in a transcript from those days is the old one, and a reader comparing the two should not have to wonder.
+Measured on 2026-09-10 and 2026-09-11 on a Debian host, Claude Code `2.1.268`. Two claims are the documentation's instead, read 2026-12-28: attaching restarts a stopped run from its saved conversation, and agent view notifies when a session finishes.
 
 ## Measured
 
@@ -46,47 +44,14 @@ The third row is the one worth keeping: that prompt is, near enough, the task th
 | Claim | Source |
 |---|---|
 | `claude respawn` restarts a background session so it picks up the current Claude Code binary, and is not a re-run of a failed task | `claude respawn --help`. Exercising it on the failed 2026-08-25 run would have started a forty-essay run, so it was not exercised |
-| A background session finishing notifies nobody | the absence of any notification mechanism in `claude --help` and in the background-session subcommands. An absence is weaker evidence than a measurement and is marked as such here |
 
 ## Measured: the install, through the installer rather than beside it
 
-The earlier table loaded this plugin with `claude --plugin-dir`, which points at a directory and is **not** what a marketplace install does. On 2026-09-11 the real path was exercised into a scratch `CLAUDE_CONFIG_DIR`:
-
-| Step | Result |
-|---|---|
-| `claude plugin marketplace add <path to a local clone>` | `Successfully added marketplace: terylon` |
-| `claude plugin install terylon-dev@terylon` | `Successfully installed plugin: terylon-dev@terylon (scope: user) (+ 3 dependencies: terylon-git, terylon-forge, terylon-core)` |
-| the installer's own cache | `brainstorm develop **background-run** run-build-loop write-plan` |
-
-**No step was taken beyond the install.** The dependencies came with it.
-
-**Measured from the git remote on 2026-09-12, once !103 was on `main`.** Into a fresh `CLAUDE_CONFIG_DIR`: `plugin marketplace add <the repository's Azure DevOps URL>` cloned it at `f2edb86`, `plugin install terylon-dev@terylon` reported *"Successfully installed … (+ 3 dependencies)"*, and the installer's cache holds `background-run` beside its four siblings. **No step beyond the install.** The clone was the last untested hop and it is tested.
-
-**One thing came out of it that is worth carrying forward.** Declaring the marketplace in `extraKnownMarketplaces` **with a `ref`** and then running `plugin marketplace add <url>` is **refused** by Claude Code `2.1.269`:
-
-```
-Cannot add marketplace "terylon": its network source differs from the one declared for it
-in settings (kind, target, or a fetch-shaping field such as headers / ref / path / sparsePaths)
-```
-
-`plugin marketplace add` takes no `--ref`, so the two cannot be made to match while the declaration pins one. The run above therefore used no declaration at all and let the add write its own. **The worker image does declare a `ref` and its build works** — it pins Claude Code `2.1.215`, which has no such check. That is a latent build failure waiting on a version bump, and it is recorded in `homelab/BACKLOG.md` rather than here, because it belongs to the image rather than to this skill.
-
-**What the earlier local-path run established, kept because it is the half this one does not repeat.** The source was a local path, not the git remote, because the marketplace's `ref` comes from `extraKnownMarketplaces` in settings and the committed declaration is `main` — `plugin marketplace add` takes no `--ref`, and an add whose source disagrees with the declaration is refused outright:
-
-```
-Cannot add marketplace "terylon": its network source differs from the one declared for it
-in settings (kind, target, or a fetch-shaping field such as headers / ref / path / sparsePaths)
-```
-
-**That sentence originally continued "so installing this branch from the git remote is not possible until it is on `main`", and it was wrong.** `add` takes no `--ref`, but **the ref travels as a fragment on the URL**, and a declaration pinning `ref: <branch>` is matched by `add '<url>#<branch>'`. Proven on 2026-09-12 against a branch that had never been merged: the clone landed on the branch's own commit, and `plugin install` produced `terylon-dev` **1.3.0** with two dependencies that do not exist on `main`'s **1.9.3** — so it demonstrably came from the branch.
-
-**The mechanism was already known when that sentence was written**, having just been used to fix the worker image's own marketplace step. What was missing was going back to retest the claim it invalidated. A measurement that is not revisited after the thing it measured changes is a claim, and this file exists to hold measurements.
-
-**Use it for development only, and never commit the branch ref.** `services/claude-agent/claude-settings.json` declares `ref: main`, and that is what the worker image builds against; a branch ref there would build every worker off somebody's feature branch. The development form belongs in a scratch `CLAUDE_CONFIG_DIR` that touches nothing shared.
+`claude plugin marketplace add` and `claude plugin install terylon-dev@terylon`, into a fresh `CLAUDE_CONFIG_DIR` and from the git remote, install the plugin with its three dependencies, and the installer's cache holds `background-run` beside its four siblings (measured 2026-09-12). **No step beyond the install.**
 
 ## Measured: the controlled interruption
 
-**The story's last acceptance criterion — *a real long run dispatched through it, interrupted deliberately, loses one step and no more* — is met.** Measured on 2026-09-11 in the `terylon-dev` session on the operator's own Debian host, against a scratch repository whose step boundary was one document.
+**A real long run dispatched through the skill and interrupted deliberately loses one step and no more.** Measured on 2026-09-11 against a scratch repository whose step boundary was one document.
 
 A run was dispatched through the skill's own shape — `claude --bg --worktree us156-interrupt`, with the commit-each-step block in the prompt — and told to write documents `01.md` onward, one commit per document.
 
@@ -96,13 +61,9 @@ A run was dispatched through the skill's own shape — `claude --bg --worktree u
 | the **daemon** alone | 6 | 10, then it stopped | nothing committed. The session ran on unsupervised, committing four more steps, before it was reaped |
 | **both together**, the shape a reboot has | 18 | **18**, and nothing resumed it a minute later | the step in flight. `documents/19.md` does not exist and the worktree is clean |
 
-**Every commit the run had made was on `worktree-us156-interrupt`, and the working tree held nothing uncommitted.** The loss is exactly the one step that was in progress, which is what the criterion asks.
+**Every commit the run had made was on `worktree-us156-interrupt`, and the working tree held nothing uncommitted.** The loss is exactly the one step that was in progress.
 
-### What this corrected in the skill
-
-`SKILL.md` said *"Nothing restarts this run if it is interrupted"*, flat. The first row above shows that to be false whenever the supervisor survives: **killing a background session does not stop it.** The claim is now qualified where it appears, and the table above is why. `claude stop <id>` is the way to end a run; a reboot is the interruption the commit-each-step discipline actually protects against.
-
-The second row is worth as much: a stopped daemon does not stop the work either, so "the daemon is gone" is not a safe way to read "the run is over" — the run's own `state` is.
+A stopped daemon does not stop the work either, so "the daemon is gone" is not a safe way to read "the run is over" — the run's own `state` is.
 
 ### What this did not measure
 

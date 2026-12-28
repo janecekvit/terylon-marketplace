@@ -113,7 +113,7 @@ Dispatch **`Agent(terylon-test:tester)`** with **paths and identifiers** — the
 
 #### Batch answers before re-dispatching
 
-A tester resume replays a growing transcript, so the cost is per resume, not per answer. When a return needs several answers, ask them one message at a time as the tools require, but fold them all into the brief and re-dispatch the tester **once**.
+Each re-dispatch starts a fresh tester that reads the brief again, so the cost is per re-dispatch, not per answer. When a return needs several answers, ask them one question per message, then fold them all into the brief and re-dispatch the tester **once**.
 
 ### 4. Report the run's token spend
 
@@ -141,27 +141,8 @@ Do **not** wait for all testers before hosting any gate. A tester that returns `
 
 ### The ceiling
 
-Each tester fans out one subagent per independent claim, so a handful of PRs is already dozens of concurrent agents. **Above five items, say so and ask** whether to proceed or split into batches; **above ten, refuse** and propose batches — past the harness's concurrency limit they queue rather than run, so the extra items buy latency, not throughput.
-
-## Common mistakes
-
-- **Writing the checking loop yourself.** The verification belongs to `tester`, which drives `verify-test-plan`. This skill only hosts the gate and measures.
-- **Letting the tester write before the gate.** Dispatch it to verify and return first; write only after consent (or `--auto`).
-- **Reading `--auto` as one dispatch.** It skips the pause, not the ending. The tester still verifies, ends, and is re-dispatched to write — it just returns `CONTINUE` rather than waiting to be asked.
-- **Holding ADO tools here.** This skill has none — all forge access is the tester's, through its two transports. The gate is about *consent*, not about this skill touching the forge.
-- **Pasting checklist contents into the dispatch.** Items travel by path or URL.
-- **Trying to prompt from the tester.** `AskUserQuestion` works only here. The tester returns `NEEDS_CLARIFICATION` and you do the asking.
-- **Barriering the fan-out.** Host each write-back gate as it arrives.
-- **Unlabelled questions during a fan-out.** A question without its PR number gets answered against the wrong one.
-- **Splitting a prose checklist on its bullets.** Only `---` splits.
+Each tester fans out one subagent per independent claim, so a handful of PRs is already dozens of concurrent agents. **Above five items, say so and ask** whether to proceed or split into batches; **above ten, refuse** and propose batches — past the harness's concurrency limit a further agent is refused until a running one finishes; dispatch it again then. The extra items buy latency, not throughput.
 
 ## Verification
 
-1. **Discovery:** `/terylon-test:test` is in autocomplete; the `tester` agent is dispatchable.
-2. **Frontmatter:** this skill has `AskUserQuestion` and `Agent`; it holds **no** `mcp__ado__*` and no `Edit`; no `permissionMode`, `hooks`, `mcpServers` or `disable-model-invocation`.
-3. **Gate held:** on a PR without `--auto` the tester returns `AWAITING_WRITE_APPROVAL`, the proposed writes are shown, and nothing reaches the PR or work item until the user consents. `--dry-run` stops there.
-4. **Two-phase dispatch:** the tester is dispatched to verify (no write), then re-dispatched to write — never one dispatch that both checks and writes.
-5. **`--auto` keeps the split:** run a PR item with `--auto` and expect **two** tester dispatches, the first returning `CONTINUE <result-path> verify` and the second doing the write, with no question asked at either. One dispatch that both verified and wrote is the defect this checks for. The run's spend log carries a separate record per phase.
-6. **Token spend:** after verification the run invokes `measure-token-spend` and writes `docs/terylon/monitoring/<session>-tokens.md` with per-tier and per-agent totals, surfacing the per-tier line; a fanned-out run attributes the tester subagents to the subagent tier.
-7. **Fan-out** with two PRs: two result paths, both testers dispatched from one assistant message, each write-back gate hosted as it arrives, every question named by its PR. Eleven items are refused with a batching proposal; six draw a confirmation first.
-8. **Checklist, no URL:** verified and returned, nothing written.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.

@@ -20,5 +20,3 @@ Over budget? Apply these **in order**, re-measuring after each rung, and stop at
 - **Never truncate mid-anything.** Reduction means rewriting a unit or removing a whole unit, never slicing a string. No half sentences, no dangling `[link](`, no unclosed backtick, no trailing ellipsis.
 - **Never leave a dangling heading** — removing a section's last bullet removes its heading too, unless the repo template mandates the section, which then keeps `_TBD by author_`.
 - **Never cut foreign content.** It is not ours; the budget bends around it.
-
-Then write the description via the `forge-ops` update recipe, and print confirmation with a link to the PR **and the region's measured length against `B_eff`**.

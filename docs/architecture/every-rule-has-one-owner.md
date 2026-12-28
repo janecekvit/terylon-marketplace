@@ -81,7 +81,7 @@ Every rule file in `.claude/rules/` and every orientation file — the root `CLA
 | "keep every claim next to its evidence" in `docs/README.md` | the article author's form of it, with what an article must carry; the editing rule itself is owned by `claude-md-sync.md` |
 | the `terylon-` slug prefix in `README.md` and `plugins/CLAUDE.md` | the README states what a consumer gets from it; the authoring rule and its reason are in `plugins/CLAUDE.md` only |
 | the dependency facts (`terylon-dev` declaring `terylon-git` and `terylon-core` directly) in every orienting document | facts, not rules — and `.claude/rules/markdown.md` requires every orienting document to carry them |
-| repetitions **inside the distributed plugins** — the wrapping rule and the checkbox rule in both `forge-ops` references and in the skills | out of this decision's scope: a plugin's files answer to another repository's reader, and their overlaps deserve their own examination |
+| repetitions **inside the distributed plugins** — the wrapping rule and the checkbox rule in both `forge-ops` references and in the skills | out of this decision's scope: a plugin's files answer to another repository's reader, and their overlaps deserve their own examination. Examined on 2026-12-28: a skill no longer repeats its own rules in a *Common mistakes* list, and what a second plugin's file repeats stays, because each loads without the other |
 
 ## Open question — can anything beyond review catch the next instance?
 

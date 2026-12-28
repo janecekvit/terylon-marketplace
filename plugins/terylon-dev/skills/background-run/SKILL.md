@@ -15,19 +15,11 @@ allowed-tools: Bash(claude *) Bash(git *) Read Grep Glob AskUserQuestion
 
 Hands a long piece of work to a background agent **with the discipline that decides whether an interruption costs one step or all of it**, and reports where the work landed.
 
-The discipline is the point. The dispatch is three flags.
+The discipline is the point; the dispatch is one command.
 
 ## Why this is a skill and not an instruction to remember
 
-On 2026-08-25 four background agents ran unattended in this environment. What separated the one that lost nothing from the one that lost everything was not the model, the length or the machine — it was whether the agent committed as it went.
-
-| Run | Instructed to commit each item | Interrupted | Kept |
-|---|---|---|---|
-| `worktree-db-internals-primer` | yes | no | **30 commits**, one per chapter |
-| `worktree-distributed-systems-docs` | yes | no | **12 commits**, one per document |
-| `worktree-compiler-construction-primer` | yes | **yes**, 35 s in | **nothing** — zero commits, and the worktree still holds only the seed files |
-
-The third run's job record still reads `"state": "failed"`, `"detail": "process gone while supervisor was down"`. It has read that way ever since. **Nothing re-ran it, and nothing was going to** — which is correct, because a run that has already spent budget and written output must not be replayed blind, and it is exactly why the only protection available is an instruction given *before* the run starts. That instruction is what this skill supplies without the operator having to remember it.
+A background run that is cut off keeps what it committed and nothing else, and nothing re-runs it — correctly, because a run that has already spent budget and written output must not be replayed blind. So the only protection is an instruction given *before* the run starts, and this skill supplies it without the operator having to remember it.
 
 ## What it does
 
@@ -116,10 +108,11 @@ Dispatched.
   repository   <repo>
   record       ~/.claude/jobs/<short-id>/state.json
 
-  It will not be resumed if it is interrupted. Nothing re-runs a background agent that
-  died, and the leader does not either. Whatever it committed is what you have.
+  Nothing resumes it by itself if it is interrupted, and the leader does not either.
+  Whatever it committed is what you have.
 
-  Nothing will tell you when it finishes. Poll it: claude agents --json --all
+  Nothing tells you when it finishes unless agent view is open. Poll it:
+  claude agents --json --all
 
   The terminal log is not a durable record. See "What you can still read afterwards".
 ```
@@ -128,19 +121,17 @@ The **record** line matters more than it looks: `state.json` carries `worktreePa
 
 ## What will not happen
 
-**No resumption once the SUPERVISOR is gone — and that qualifier is load-bearing.** This section said "nothing restarts an interrupted run" flat, and a measurement on 2026-09-11 showed that to be true of one interruption and false of another:
+**No resumption by itself.** What an interruption does depends on what died:
 
-| What died | What happened |
+| What died | What happens |
 |---|---|
-| the **session process** alone | the daemon **restarted it with `--resume`** within seconds and the run carried on. Nothing was lost, and nothing had been interrupted |
-| the **daemon** alone | the session ran on unsupervised until it was reaped, committing three more steps first |
-| **both together** — the shape a reboot has | the run stopped, nothing resumed it a minute later, and every committed step was on the branch |
+| the **session process** alone | the daemon restarts it with `--resume` within seconds and the run carries on; nothing is lost |
+| the **daemon** alone | the session runs on unsupervised until it is reaped |
+| **both together** — the shape a reboot has | the run stops, every committed step is on the branch, and nothing starts it again until somebody attaches |
 
-So an operator who kills a background session to stop it has not stopped it. `claude stop <id>` is the way to end one; a reboot is the interruption this skill's discipline is actually protecting against.
+So an operator who kills a background session to stop it has not stopped it: `claude stop <id>` is the way to end one. A stopped run keeps its conversation, and `claude attach <id>` picks it up — a decision for somebody who has looked at what it already did. Prefer it to `claude respawn`, which restarts the session on the current Claude Code binary and runs the original prompt again when no saved conversation is left.
 
-What still holds is the part that mattered: **nothing replays an interrupted task blind**, and neither Claude Code nor `leader` re-runs one whose supervisor is gone — a run that already spent budget and wrote output must not be repeated. `claude respawn` exists and is not this: it restarts a background session so it picks up the current Claude Code binary. Do not offer it as recovery.
-
-**No notification.** A background session that finishes announces nothing. `claude agents --json --all` reports each session's `state` — `working`, `done`, `failed` — and polling it is the only mechanism unless the operator asked for something more.
+**No notification unless agent view is open.** `claude agents --json --all` reports each session's `state` — `working`, `done`, `failed` — and polling it is the mechanism otherwise.
 
 **No readable log, eventually.** The terminal log lives in the background **daemon**, not on disk, and it is a raw replay of the session's terminal — escape sequences and all — even while it works:
 
@@ -174,20 +165,6 @@ The last row is what the operator hits in practice, because the gap between a ru
 | `--dry-run` | print the composed prompt and the exact command, dispatch nothing |
 
 The default pause is deliberate and it is what makes model-triggering safe: a dispatch spends budget with nobody watching and cannot be taken back, so the one case where the description matched something the operator did not mean still costs a confirmation rather than a run.
-
-## Relationship to the `commit-as-you-go` hook
-
-The Terylon repository solves this same problem a second way, for a different runtime. `homelab/services/claude-agent/hooks/commit-as-you-go.js` is a `PostToolUse` hook that commits after every `Edit` / `Write` / `NotebookEdit` inside a **dispatched worker container**. They are not alternatives to choose between — they cover different machines:
-
-| | `background-run` | `commit-as-you-go.js` |
-|---|---|---|
-| Runs in | the operator's own session | a dispatched worker container |
-| Mechanism | an instruction in the dispatched prompt | a hook, outside the permission system |
-| Unit of loss | one **step**, as the prompt defines it | one **file write** |
-| Can the agent skip it? | yes — it is a prompt | no |
-| Why that mechanism | the operator's session may already commit, and a prompt leaves a record of what was asked | the worker's allow list carries no `git commit`, so the model cannot commit at all and something outside it must |
-
-Both exist because of the same 2026-08-25 test, and neither replaces the other.
 
 ## Verification
 
