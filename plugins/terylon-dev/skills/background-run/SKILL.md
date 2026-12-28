@@ -129,7 +129,7 @@ The **record** line matters more than it looks: `state.json` carries `worktreePa
 | the **daemon** alone | the session runs on unsupervised until it is reaped |
 | **both together** — the shape a reboot has | the run stops, every committed step is on the branch, and nothing starts it again until somebody attaches |
 
-So an operator who kills a background session to stop it has not stopped it: `claude stop <id>` is the way to end one. A stopped run keeps its conversation, and `claude attach <id>` picks it up — a decision for somebody who has looked at what it already did. `claude respawn` is not recovery: it restarts a background session so it picks up the current Claude Code binary.
+So an operator who kills a background session to stop it has not stopped it: `claude stop <id>` is the way to end one. A stopped run keeps its conversation, and `claude attach <id>` picks it up — a decision for somebody who has looked at what it already did. Prefer it to `claude respawn`, which restarts the session on the current Claude Code binary and runs the original prompt again when no saved conversation is left.
 
 **No notification unless agent view is open.** `claude agents --json --all` reports each session's `state` — `working`, `done`, `failed` — and polling it is the mechanism otherwise.
 

@@ -244,7 +244,7 @@ table where it clarifies>
 - [ ] <…>
 ```
 
-**Every box is unchecked**, even for a criterion you believe is already met: a pre-checked box is a claim nobody verified, and on Azure DevOps a tick the reader cannot toggle.
+**Every box is unchecked**, even for a criterion you believe is already met, and no glyph such as `✓` stands in its place: a pre-checked box is a claim nobody verified, and on Azure DevOps a tick the reader cannot toggle.
 
 **Never hard-wrap, in any key.** Azure DevOps renders every source line break, so emit one continuous line per paragraph and per bullet, on both forges.
 

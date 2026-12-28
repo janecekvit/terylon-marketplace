@@ -26,7 +26,7 @@ An `<item>` is an **item URL from either forge** — an Azure DevOps work item (
 
 - `--dry-run` — stop after Gate 1 (plan only, no code).
 - `--auto` — skip the *pauses* at the gates; `leader` runs the loop on its own. The git rules still hold. It does **not** skip `CONTINUE`: that status pauses for nobody, and it is what keeps an unattended build from carrying one leader's context from the first task to the last.
-- `--here` — stay in the current checkout instead of an isolated worktree. Use only when you are already on the intended feature branch.
+- `--here` — stay in the current checkout instead of an isolated worktree. Use only when you are already on the intended feature branch. Refused with more than one work item, also when a brainstorm splits one into several: concurrent builds in one checkout overwrite each other's files.
 - `--no-finish` — end at `BUILD_COMPLETE`, skip Gate 3: [`references/hosted-run.md`](references/hosted-run.md).
 - `--no-brainstorm` — skip the Gate 0 triage and run the ordinary intake, however vague the item looks.
 
@@ -236,7 +236,7 @@ Offer it once, in one line, and move on: it escalates the review that already ra
 
 ## Fan-out — several work items
 
-More than one work item runs the whole chain once per item, with the leaders concurrent. **Before the first Gate 0 of a run with N > 1, read [`references/fan-out.md`](references/fan-out.md)**: per-item state, sequential intakes with concurrent builds, returns handled as they arrive, every question prefixed with its work item, mandatory worktrees, and the ceiling of ten items. Nothing above changes for N > 1; that file says what only applies then.
+More than one work item runs the whole chain once per item, with the leaders concurrent. **Before the first Gate 0 of a run with N > 1, and as soon as a brainstorm takes a run past one item, read [`references/fan-out.md`](references/fan-out.md)**: per-item state, sequential intakes with concurrent builds, returns handled as they arrive, every question prefixed with its work item, mandatory worktrees, and the ceiling of ten items. Nothing above changes for N > 1; that file says what only applies then.
 
 ## Verification
 

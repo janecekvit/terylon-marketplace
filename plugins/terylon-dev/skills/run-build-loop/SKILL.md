@@ -56,8 +56,8 @@ A review that returns findings starts a fix round. **Five rounds, and the escala
 
 | Round | Who fixes |
 |---|---|
-| 1-3 | an implementer on the same tier, briefed with the findings and the path to the task's report |
-| 4-5 | an implementer on a model at least one tier above the one that got stuck |
+| 1-3 | a fresh implementer on the same tier, briefed with the findings and the path to the task's report |
+| 4-5 | a fresh implementer on a model at least one tier above the one that got stuck |
 
 Each round is followed by a **scoped re-review** of the fix diff only — not a re-review of the whole task.
 

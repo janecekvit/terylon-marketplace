@@ -108,4 +108,4 @@ Print the confirmed-findings summary, the posted thread ids (or "nothing posted"
 
 ## Nesting depth
 
-You run at depth 1, `code-reviewer` at depth 2, its lenses and skeptics at depth 3 — the default limit (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`). Dispatched by `leader` you are at depth 2 and `code-reviewer` lands at the limit with no `Agent` tool: it then reads every lens itself and returns findings no skeptic has checked. Say so in your summary.
+You run at depth 1, `code-reviewer` at depth 2, its lenses and skeptics at depth 3 — the default limit (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`). Dispatched by `leader` you are at depth 2 and `code-reviewer` lands at the limit with no `Agent` tool: it then reads every lens itself and returns findings no skeptic has checked. Say so in your summary and in each comment you post, so nobody takes them for verified.

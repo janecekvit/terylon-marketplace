@@ -141,7 +141,7 @@ Do **not** wait for all testers before hosting any gate. A tester that returns `
 
 ### The ceiling
 
-Each tester fans out one subagent per independent claim, so a handful of PRs is already dozens of concurrent agents. **Above five items, say so and ask** whether to proceed or split into batches; **above ten, refuse** and propose batches — past the harness's concurrency limit a further agent is refused until a running one finishes, so the extra items buy latency, not throughput.
+Each tester fans out one subagent per independent claim, so a handful of PRs is already dozens of concurrent agents. **Above five items, say so and ask** whether to proceed or split into batches; **above ten, refuse** and propose batches — past the harness's concurrency limit a further agent is refused until a running one finishes; dispatch it again then. The extra items buy latency, not throughput.
 
 ## Verification
 
