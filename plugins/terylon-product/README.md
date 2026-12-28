@@ -31,7 +31,7 @@ What each forge's support rests on:
 | Forge | Proven by |
 |---|---|
 | Azure DevOps | a live run on 2026-10-04: a Feature drafted to the standard and a story under it, created from the keys, read back with every field and the parent link intact, then deleted |
-| GitHub | the adapter's contract and a fixture — `tests/forge-port/` in the marketplace repository runs the GitHub recipes against a stand-in `gh`. **No live GitHub repository has been run yet**; that run belongs to moving the marketplace onto GitHub |
+| GitHub | the adapter's contract and a fixture — `tests/forge-port/` in the marketplace repository runs the GitHub recipes against a stand-in `gh` — and a live run on 2026-10-05 against the marketplace's own repository: a story created with its criteria as a task list and linked under a Feature |
 
 ## What it contains
 

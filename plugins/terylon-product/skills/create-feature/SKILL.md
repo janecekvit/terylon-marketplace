@@ -22,7 +22,6 @@ Drafts, updates, and reviews Features against the Terylon Feature Specification 
 
 - Forge access comes from an adapter. `terylon-forge`, the port, is auto-installed because this plugin declares `dependencies: ["terylon-forge"]`, but it ships no adapter. **`resolve-forge`** (in the port) decides which adapter a run targets — from a pasted Feature URL first, then `TERYLON_FORGE`, then the git remote — and a forge whose adapter is not enabled stops the run.
 - Platform mechanics (call shapes, where each key lives, field encodings) are owned by the **`forge-ops`** engine skill of that adapter, `terylon-ado` or `terylon-github`. **Load `forge-ops` by name** — plugin-qualified when both are enabled — for the exact recipes before the first platform call. Reference it by name only - it lives in a different plugin, so do not path into it (`${CLAUDE_PLUGIN_ROOT}` is local to `terylon-product`, and parent-directory relative imports are banned).
-- The standard this skill applies is `references/feature-standard.md`, owned by this repo. Read it at the start of every run.
 
 ## Mode: write a new Feature
 
@@ -75,13 +74,7 @@ If the user gave a Feature id or URL, resolve the forge (`resolve-forge`), then 
 
 ### 3. Title - check against Section 1
 
-Compare the title to the naming convention:
-
-- Format: `[Optional prefix] <user-benefit statement>`
-- Outcome-focused, not implementation-focused
-- Understandable without further context
-- No jargon, acronyms, or internal codenames in the benefit statement
-- At most one prefix, and only in the `[ProjectName]` form - never two
+Compare the title to the naming rules of Section 1.
 
 If the title describes the technical change rather than the user outcome, flag it and propose an outcome-focused alternative. Do not silently rename - ask before changing. Title edits are higher blast radius than description edits.
 
@@ -146,7 +139,7 @@ Before writing to the item:
    | New Feature | `create-work-item` | the keys above, the draft as written |
    | Update existing | `update-work-item` | only the keys that changed — `description`, and `title` once separately confirmed |
 
-   **Take the call shape from the recipe, not from memory.** Where a forge keeps a per-field format, the `update-work-item` recipe in `forge-ops` sets it in the same call as the content; a write from memory can land Markdown source in an HTML container, where a `- [ ]` renders as a dead bullet. The tool surface changes between pinned versions, and a stale parameter name rejects the whole call.
+   **Take the call shape from the recipe, not from memory.** Where a forge keeps a per-field format, the `update-work-item` recipe in `forge-ops` sets it in the same call as the content; a write from memory can land Markdown source in an HTML container, where a `- [ ]` renders as a dead bullet. The tool surface changes, and a stale parameter name rejects the whole call.
 4. **Do NOT hard-wrap.** Azure DevOps renders every source line break verbatim - it does not treat a single newline as a soft wrap the way GitHub does. Wrapping a paragraph or a bullet at 72 / 80 chars produces visibly choppy short lines in the rendered item. Emit each paragraph and each bullet as **one continuous line**; insert a real line break only between distinct paragraphs, bullets, or headings. The rule binds on both forges.
 5. **Dashes:** in the body use only `-` or `–`, never an em-dash (`—`). The footer line below is the single exception - it is emitted from the template verbatim.
 
@@ -173,22 +166,13 @@ End every artifact pushed to the forge with this line — the `footer` key, whic
 *🤖 Generated with [Claude Code](https://claude.ai/code) — create-feature@<plugin-version> · <model> / <effort>*
 ```
 
-`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. `<model>` is the model the run executes under (e.g. `opus-4.8`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
+`<plugin-version>` is read at runtime from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. `<model>` is the model the run executes under (e.g. `opus-5.6`) — the skill knows it from itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT` environment variable (e.g. `xhigh`); **when `CLAUDE_EFFORT` is unset, omit the entire ` · <model> / <effort>` segment.** The substring `Generated with [Claude Code]` is the sentinel for prior-run detection — everything variable sits after that stable prefix.
 
 ## Definition of Ready
 
-Use this checklist for both modes; it mirrors Section 3 of the standard. The Feature is ready to be broken down into User Stories only when every item is checked.
+Section 3 of the standard is the checklist, in both modes. The Feature is ready to be broken down into User Stories only when every item is checked.
 
-- [ ] Title follows the Section 1 naming rules
-- [ ] **Problem** is concrete and evidenced, not an assumption
-- [ ] **User needs** cover every affected role
-- [ ] **Design & proposal** delimits both the scope and what falls outside it
-- [ ] **UX** describes the flow and all three edge states (or `N/A` with a reason)
-- [ ] **Requirements** are testable and describe what, not how
-- [ ] **Acceptance criteria** are in Given / When / Then form and cover the negative paths
-- [ ] No field contains an invented value - open questions are marked `TBD` with a note
-
-Report which items are not yet met. A draft with `[needs input]` placeholders is explicitly *not* DoR.
+Report which items are not yet met. A draft with `[needs input]` placeholders is explicitly *not* ready.
 
 ## When NOT to use this skill
 
@@ -196,29 +180,6 @@ Report which items are not yet met. A draft with `[needs input]` placeholders is
 - For product strategy, brainstorming, or marketing copy - use a brainstorming workflow or the relevant prompt template.
 - For a change so small it is a single User Story - create the story directly under an existing Feature instead of wrapping it in a new one.
 
-## How to extend
-
-The standard lives in this repo and is owned here. To change the template, the naming convention, the DoR checklist, or the quality bar, edit `references/feature-standard.md` directly via PR, bump the `**Version:**` / `**Last updated:**` header in that file, and bump `terylon-product`'s `plugin.json` version so consumers re-fetch.
-
 ## Verification
 
-In Claude Code from the repo root:
-
-1. Run `/create-feature` (or ask "draft a feature spec") in a session — confirm the skill loads and reads the standard at `references/feature-standard.md` before drafting.
-2. Pass a sample brief (e.g. "draft a feature: SIEM log forwarding for enterprise customers, depends on the platform team") and confirm the draft uses the Section 2 template verbatim (all seven fields, UX included), runs the Section 3 DoR check, and writes `[needs input]` for fields the brief didn't cover (not invented content).
-3. Given an existing Feature id or URL on either forge, the review mode must call the `fetch-work-item` operation before commenting on the title or fields, and must report on the UX field's three edge states.
-4. Footer identity — a pushed Feature's footer reads `create-feature@<terylon-product version>`, resolved from this plugin's own `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
-5. **Markdown rendering** — open a Feature this skill wrote: headings, tables and code spans render natively, and any `- [ ]` line is an interactive checkbox rather than a dead bullet. Equivalently, re-fetch it and confirm the `description` key comes back as the markdown that was sent.
-6. **Conversion of an inherited HTML Feature** — run the update mode against a Feature whose description is HTML, on Azure DevOps where a field can be. Expect the body to render as Markdown afterwards. Verified on Feature #112, which was created as HTML before this rule existed.
-7. **Every section of the standard survives the forge** — push a Feature on each forge and re-fetch it: all seven fields of Section 2 are present in the `description`, in the standard's order, and nothing of the specification was moved into a field or section of the forge's own choosing.
-8. **The board** — a pushed Feature has one attached, six sections in order; `board.html` draws offline in light and dark.
-
-## Common mistakes
-
-- **Writing HTML at all.** Every key this skill hands over is Markdown. HTML costs the interactive checkboxes and forces hand-written `<p>` / `<ul><li>` tags for content either forge renders on its own.- **Filling the board from imagination.** What the specification does not hold is invented; nothing is measured before a story runs.
-- **Updating from memory instead of the recipe.** On a forge with per-field formats, a Markdown body written into a field still encoded as HTML renders as literal `#` and `-`. The `update-work-item` recipe sets the format with the content; follow it rather than reconstructing the call.
-- **Splitting the specification across keys.** The standard's Acceptance criteria are a section of the description, not the `acceptanceCriteria` key. Moving them out reorders the standard on one forge and not the other.
-- **Naming a platform field or tool here.** This skill names keys and operations; a field reference copied into it is a second place to fix, and it makes the skill one forge's.
-- **Forgetting the parent link.** `create-work-item` sets the keys only. Without a following `link-work-item-parent`, the Feature is orphaned rather than sitting under its Epic.
-- **Inventing what you cannot know.** Customer names, external references, real-world numbers. Mark `[needs input]` and say so in the readiness verdict.
-- **Hard-wrapping paragraphs or bullets.** Azure DevOps renders source line breaks verbatim; wrapping at 72 or 80 characters produces visibly choppy lines. One continuous line per paragraph and per bullet, on both forges.
+The manual checks a maintainer runs after changing this skill are in [`references/verification.md`](references/verification.md). They are not needed to run it.
