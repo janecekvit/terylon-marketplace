@@ -187,6 +187,25 @@ test("an unknown or missing model falls back to the default row, never to NaN or
     }
 });
 
+test("a one-hour cache write weighs 0.40 of the output rate, a five-minute one 0.25", () =>
+{
+    const weights = oet.loadWeights();
+
+    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 1000, cacheRead: 0 }, "claude-opus-5-6", weights), 250);
+    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 1000, cacheWriteHour: 1000, cacheRead: 0 }, "claude-opus-5-6", weights), 400);
+    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 1000, cacheWriteHour: 200, cacheRead: 0 }, "claude-opus-5-6", weights), 280);
+});
+
+test("the model is the one that answered, and a word that names none is passed over", () =>
+{
+    assert.strictEqual(oet.modelOf("claude-opus-5-5", "inherit"), "claude-opus-5-5");
+    assert.strictEqual(oet.modelOf("claude-opus-5-6", "opus"), "claude-opus-5-6");
+    assert.strictEqual(oet.modelOf("<synthetic>", "sonnet"), "sonnet");
+    assert.strictEqual(oet.modelOf(null, "haiku"), "haiku");
+    assert.strictEqual(oet.modelOf(null, "inherit"), "inherit");
+    assert.strictEqual(oet.modelOf(null, null), null);
+});
+
 test("an identifier takes its version's row, else its family's", () =>
 {
     const weights = oet.loadWeights();

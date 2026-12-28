@@ -185,7 +185,7 @@ function sumUsage(transcriptPath)
 {
     // `model` is carried alongside the sums because the main thread has no .meta.json to read it
     // from — its records are the only place the model appears, and OET needs it to weight them.
-    const totals = { output: 0, cacheRead: 0, cacheWrite: 0, assistantRecords: 0, model: null };
+    const totals = { output: 0, cacheRead: 0, cacheWrite: 0, cacheWriteHour: 0, assistantRecords: 0, model: null };
 
     let content;
 
@@ -206,6 +206,7 @@ function sumUsage(transcriptPath)
     totals.output = summed.totals.output;
     totals.cacheRead = summed.totals.cacheRead;
     totals.cacheWrite = summed.totals.cacheWrite;
+    totals.cacheWriteHour = summed.totals.cacheWriteHour;
     totals.assistantRecords = summed.totals.assistantRecords;
     totals.model = summed.totals.model;
 
@@ -222,7 +223,7 @@ function readAgentMeta(metaPath)
     catch
     {
         // No meta file, or unreadable: the transcript still counts, only its label is unknown.
-        // A null model falls back to the default weight, which never under-counts.
+        // The transcript names the model then; without one the default row applies.
         return { type: "unknown", model: null };
     }
 }
@@ -265,6 +266,7 @@ function grandTotals(mainTotals, subagents, mainOet)
         output: mainTotals.output,
         cacheRead: mainTotals.cacheRead,
         cacheWrite: mainTotals.cacheWrite,
+        cacheWriteHour: mainTotals.cacheWriteHour,
         oet: mainOet || 0,
     };
 
@@ -273,6 +275,7 @@ function grandTotals(mainTotals, subagents, mainOet)
         totals.output += subagent.usage.output;
         totals.cacheRead += subagent.usage.cacheRead;
         totals.cacheWrite += subagent.usage.cacheWrite;
+        totals.cacheWriteHour += subagent.usage.cacheWriteHour;
         totals.oet += subagent.oet;
     }
 
@@ -310,9 +313,7 @@ function measureSession(projectDirectory, sessionId, options)
         const usage = sumUsage(path.join(subagentsDirectory, entry));
         const meta = readAgentMeta(path.join(subagentsDirectory, identifier + META_SUFFIX));
 
-        // The .meta.json model wins; the transcript's own is the fallback for a meta file that
-        // never named one.
-        const model = meta.model || usage.model;
+        const model = oet.modelOf(usage.model, meta.model);
 
         subagents.push({ identifier, type: meta.type, model, usage, oet: oet.outputEquivalentTokens(usage, model, weights) });
     }
@@ -361,6 +362,9 @@ function formatReport(measurement, sessionId)
     lines.push(usageRow("main thread", measurement.main.output, measurement.main.cacheRead, measurement.main.cacheWrite, measurement.mainOet));
     lines.push(usageRow(measurement.subagents.length + " subagents", subagentOutput, subagentCacheRead, subagentCacheWrite, subagentOet));
     lines.push(usageRow("**total**", measurement.totals.output, measurement.totals.cacheRead, measurement.totals.cacheWrite, measurement.totals.oet));
+    lines.push("");
+    lines.push("Of the cache-write total, " + groupDigits(measurement.totals.cacheWriteHour) + " live one hour, at a higher rate; "
+        + groupDigits(measurement.main.cacheWriteHour) + " of those are the main thread's.");
     lines.push("");
     lines.push("## By agent type");
     lines.push("");

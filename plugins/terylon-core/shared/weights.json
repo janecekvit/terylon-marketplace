@@ -6,7 +6,8 @@
     "",
     "bucket.output      1.00  the unit",
     "bucket.cacheWrite  0.25  5-minute-TTL cache-write rate against the output rate; the same for",
-    "                         every model. A one-hour write is 0.40 and is counted as 0.25 here.",
+    "                         every model",
+    "bucket.cacheWriteHour 0.40  the same for a write that lives one hour",
     "bucket.cacheRead   0.02  cache-read rate against the output rate, for a model with no own row",
     "",
     "model.*.factor     the model's output rate against that of Opus 5.6, the unit",
@@ -24,6 +25,7 @@
   "bucket": {
     "output": 1.0,
     "cacheWrite": 0.25,
+    "cacheWriteHour": 0.4,
     "cacheRead": 0.02
   },
   "model": {

@@ -43,7 +43,7 @@ Only what **every** plugin above may need and that needs nothing itself. A compo
 The plugin registers a **`SubagentStop`** hook (`hooks/record-agent-spend.js`). It appends one JSON line per completed subagent to `docs/terylon/monitoring/<session>-spend.jsonl` in the repository the run works in:
 
 ```json
-{"at":"…","agent":"agent-a1b2","type":"developer","model":"claude-sonnet-5-6","output":1200,"cacheRead":840000,"cacheWrite":31000,"oet":8675}
+{"at":"…","agent":"agent-a1b2","type":"developer","model":"claude-sonnet-5-6","output":1200,"cacheRead":840000,"cacheWrite":31000,"cacheWriteHour":0,"oet":8675}
 ```
 
 Measurement that has to be remembered is measurement that stops happening, so nothing invokes this — it records by itself, and a run that ends badly is measured anyway. It reads only the bytes that are new since the last event, and fails open: any error exits 0 with no output.
@@ -70,7 +70,7 @@ The state is one file of hashes and two flags under the OS temp directory, keyed
 A run's three token buckets do not cost the same, and the largest by volume is not the largest by cost. OET is one derived quantity proportional to cost:
 
 ```
-OET = modelFactor x (output + 0.25 x cacheWrite + cacheReadWeight x cacheRead)
+OET = modelFactor x (output + 0.25 x five-minute cacheWrite + 0.40 x one-hour cacheWrite + cacheReadWeight x cacheRead)
 ```
 
 The weights live in `shared/weights.json` as **ratios between published rates**, never as prices — ratios move far more slowly than the numbers they come from. `modelFactor` and `cacheReadWeight` belong to each agent's model; the file names Anthropic's price page as its source. Every report prints the date the ratios were read, so a stale table is visible rather than merely suspected, and two reports compare only under the same date.

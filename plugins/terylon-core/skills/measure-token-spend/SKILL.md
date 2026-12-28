@@ -43,10 +43,10 @@ The grouping lives in `shared/transcript.js`, shared with the `SubagentStop` hoo
 The three buckets do not cost the same, and the largest by volume is not the largest by cost. **Output-equivalent tokens** weight them into one number proportional to spend:
 
 ```
-OET = modelFactor x (output + 0.25 x cacheWrite + cacheReadWeight x cacheRead)
+OET = modelFactor x (output + 0.25 x five-minute cacheWrite + 0.40 x one-hour cacheWrite + cacheReadWeight x cacheRead)
 ```
 
-The weights live in `shared/weights.json` at the plugin root, as **ratios between published rates** rather than as prices — ratios move far more slowly than the numbers behind them. `modelFactor` and `cacheReadWeight` are looked up by each agent's model, because a cache read is not the same share of the output rate on every model. A version the table does not name takes its family's row, and a model of no known family counts as the unit, Opus. The table names its source and what it cannot tell: a one-hour cache write and a long Haiku prompt are counted below their price.
+The weights live in `shared/weights.json` at the plugin root, as **ratios between published rates** rather than as prices — ratios move far more slowly than the numbers behind them. `modelFactor` and `cacheReadWeight` are looked up by the model that answered, as the agent's transcript names it, because a cache read is not the same share of the output rate on every model. A version the table does not name takes its family's row, and a model of no known family counts as the unit, Opus. A record without the split of its cache write counts as five-minute. The table names its source and what it cannot tell: a long Haiku prompt is counted below its price.
 
 **OET never replaces the raw sums.** They are the measured facts; OET is a model that may turn out badly weighted, and a report that dropped them could not be re-derived under different weights. Every report prints the date the ratios were read, so a stale table is visible.
 

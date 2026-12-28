@@ -15,6 +15,7 @@
 //
 //     cache_read_input_tokens      identical across the group   take one
 //     cache_creation_input_tokens  identical across the group   take one
+//     cache_creation.ephemeral_1h_input_tokens, the part of the write that lives one hour: take one
 //     output_tokens                grows (1, 1, 183)            take the maximum
 //
 // Why a carry rather than an offset rewind: the hook reads a byte range and a response's records can
@@ -28,6 +29,8 @@ const ASSISTANT_RECORD_TYPE = "assistant";
 const OUTPUT_FIELD = "output_tokens";
 const CACHE_READ_FIELD = "cache_read_input_tokens";
 const CACHE_WRITE_FIELD = "cache_creation_input_tokens";
+const CACHE_WRITE_SPLIT_FIELD = "cache_creation";
+const CACHE_WRITE_HOUR_FIELD = "ephemeral_1h_input_tokens";
 
 // Records without a `message.id` predate the field or come from a different writer. Each becomes its
 // own group under a synthetic key, so such a transcript degrades to the old per-record behaviour
@@ -87,7 +90,7 @@ function collectGroups(transcriptText)
 
         if (group === undefined)
         {
-            group = { messageId: identifier, identified: hasIdentifier, output: 0, cacheRead: 0, cacheWrite: 0 };
+            group = { messageId: identifier, identified: hasIdentifier, output: 0, cacheRead: 0, cacheWrite: 0, cacheWriteHour: 0 };
 
             groups.set(identifier, group);
             order.push(group);
@@ -96,6 +99,7 @@ function collectGroups(transcriptText)
         group.output = readGroup(group, "output", usage[OUTPUT_FIELD]);
         group.cacheRead = readGroup(group, "cacheRead", usage[CACHE_READ_FIELD]);
         group.cacheWrite = readGroup(group, "cacheWrite", usage[CACHE_WRITE_FIELD]);
+        group.cacheWriteHour = readGroup(group, "cacheWriteHour", (usage[CACHE_WRITE_SPLIT_FIELD] || {})[CACHE_WRITE_HOUR_FIELD]);
     }
 
     return { order, assistantRecords, model };
@@ -110,6 +114,7 @@ function sumAssistantUsage(transcriptText, carryIn)
         output: 0,
         cacheRead: 0,
         cacheWrite: 0,
+        cacheWriteHour: 0,
         assistantRecords: collected.assistantRecords,
         messages: collected.order.length,
         model: collected.model,
@@ -124,6 +129,7 @@ function sumAssistantUsage(transcriptText, carryIn)
         totals.output += group.output - (alreadyCounted === null ? 0 : alreadyCounted.output || 0);
         totals.cacheRead += group.cacheRead - (alreadyCounted === null ? 0 : alreadyCounted.cacheRead || 0);
         totals.cacheWrite += group.cacheWrite - (alreadyCounted === null ? 0 : alreadyCounted.cacheWrite || 0);
+        totals.cacheWriteHour += group.cacheWriteHour - (alreadyCounted === null ? 0 : alreadyCounted.cacheWriteHour || 0);
     }
 
     // Only the trailing group can still grow, so it is the only one worth carrying. A slice that
@@ -137,7 +143,7 @@ function sumAssistantUsage(transcriptText, carryIn)
     const carry = trailing === null
         ? carried
         : trailing.identified
-            ? { messageId: trailing.messageId, output: trailing.output, cacheRead: trailing.cacheRead, cacheWrite: trailing.cacheWrite }
+            ? { messageId: trailing.messageId, output: trailing.output, cacheRead: trailing.cacheRead, cacheWrite: trailing.cacheWrite, cacheWriteHour: trailing.cacheWriteHour }
             : null;
 
     return { totals, carry };

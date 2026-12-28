@@ -4,9 +4,11 @@
 // Output-equivalent tokens (OET) — one derived quantity proportional to what a run costs,
 // so a spend decision is not taken on the smallest of the three buckets.
 //
-//     OET = modelFactor x (output + cacheWriteWeight x cacheWrite + cacheReadWeight x cacheRead)
+//     OET = modelFactor x (output + cacheWriteWeight x five-minute cacheWrite
+//                          + cacheWriteHourWeight x one-hour cacheWrite + cacheReadWeight x cacheRead)
 //
-// modelFactor and cacheReadWeight are the model's own; cacheWriteWeight is the same for every model.
+// modelFactor and cacheReadWeight are the model's own; the two write weights are the same for every
+// model. usage.cacheWrite is every write, usage.cacheWriteHour the part of it that lives one hour.
 // The weights live in weights.json beside this file, as ratios rather than prices. Both the
 // measure-token-spend skill and the SubagentStop hook load them from here, so a single edit
 // re-weights every consumer at once.
@@ -26,7 +28,7 @@ const MODEL_PATTERN = /(fable|mythos|opus|sonnet|haiku)((?:-\d{1,2}(?!\d)){0,2})
 const FALLBACK_WEIGHTS =
 {
     readOn: "unknown",
-    bucket: { output: 1.0, cacheWrite: 0.25, cacheRead: 0.02 },
+    bucket: { output: 1.0, cacheWrite: 0.25, cacheWriteHour: 0.4, cacheRead: 0.02 },
     model: { default: { factor: 1.0, cacheRead: 0.02 } },
 };
 
@@ -70,15 +72,26 @@ function modelWeights(modelIdentifier, weights)
     return table[family + matched[2]] || table[family] || fallback;
 }
 
+// The model an agent ran on: the transcript's, which names the version that answered, else the one its
+// metadata asked for. Either can be a word that names no model ("inherit", "<synthetic>").
+function modelOf(transcriptModel, metadataModel)
+{
+    const candidates = [transcriptModel, metadataModel].filter((candidate) => typeof candidate === "string");
+
+    return candidates.find((candidate) => MODEL_PATTERN.test(candidate)) || candidates[0] || null;
+}
+
 function outputEquivalentTokens(usage, modelIdentifier, weights)
 {
     const resolved = weights || loadWeights();
     const bucket = resolved.bucket;
     const model = modelWeights(modelIdentifier, resolved);
+    const cacheWriteHourSurcharge = typeof bucket.cacheWriteHour === "number" ? bucket.cacheWriteHour - bucket.cacheWrite : 0;
     const cacheReadWeight = typeof model.cacheRead === "number" ? model.cacheRead : bucket.cacheRead;
 
     const weighted = (usage.output || 0) * bucket.output
         + (usage.cacheWrite || 0) * bucket.cacheWrite
+        + (usage.cacheWriteHour || 0) * cacheWriteHourSurcharge
         + (usage.cacheRead || 0) * cacheReadWeight;
 
     return Math.round(weighted * model.factor);
@@ -89,6 +102,7 @@ module.exports =
     WEIGHTS_PATH,
     FALLBACK_WEIGHTS,
     loadWeights,
+    modelOf,
     modelWeights,
     outputEquivalentTokens,
 };
