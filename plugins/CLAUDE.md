@@ -52,7 +52,7 @@ The distinction is load-bearing, not decorative. `code-review` (the skill) and `
 |---|---|---|
 | `security-reviewer`, `performance-reviewer`, `architecture-reviewer`, `edge-case-reviewer` | one dimension of a diff | `terylon-dev` |
 | `code-reviewer` | a whole diff — dispatches the lenses, then adversarially verifies what they return | `terylon-git` |
-| `pr-reviewer` | a whole pull request — fetches it, dispatches `code-reviewer`, writes the findings back | `terylon-forge` |
+| `pr-reviewer` | a whole pull request — fetches it, dispatches `code-reviewer`, writes the approved findings back | `terylon-forge` |
 
 Read top to bottom it goes dimension → code → pull request. A new reviewer belongs somewhere on that ladder; if it does not, it is probably not a reviewer.
 
@@ -405,9 +405,9 @@ develop (skill, main thread — holds the gates)
     │   └── <repo-local specialist>    conditional; capability gate below
     ├── refactorer
     └── whole-branch review:
-        ├── code-reviewer   (no PR — the usual case)
+        ├── code-reviewer   (with or without a PR)
         │   └── <repo-local specialist>    conditional; capability gate below
-        └── pr-reviewer ──▶ code-reviewer  (a PR exists)
+        └── pr-reviewer     (a PR is open: posts those findings, once the main thread has a yes)
 ```
 
 The `<repo-local specialist>` branches are **not ours**. A target repository may ship its own agents — a stack-specific implementer, a domain reviewer — and a persona dispatches one when it covers the technology more specifically than a generic persona can. Most repositories ship none, and the branch simply does not occur. The convention lives in the `delegate-to-repo-agents` skill in `terylon-core`, loaded by name, and **the gate is a capability test**: may the candidate change the files under examination? `Edit`, `Write` and **unrestricted `Bash`** all mean yes — `sed -i` rewrites a file as surely as `Edit` does — so `disallowedTools: [Edit, Write]` alone settles nothing. Every shorthand for this rule fails in the same direction, permissively; the skill states the test and the shorthands are not repeated here on purpose.
@@ -427,7 +427,7 @@ The `<repo-local specialist>` branches are **not ours**. A target repository may
 | Chain | At the limit | So |
 |---|---|---|
 | `develop` → `leader` → a persona → its `Explore` or specialist | the `Explore` or the specialist | it grounds itself; nothing chains further |
-| `develop` → `leader` → `pr-reviewer` → `code-reviewer` | `code-reviewer` | it reads every lens in its own context, and no skeptic checks its findings |
+| `develop` → `leader` → `code-reviewer` → its lenses and skeptics | a lens or a skeptic | nothing chains further. `leader` dispatches `code-reviewer` itself for this: below `pr-reviewer` it would sit at the limit, with no lens and no skeptic |
 | `test` → `tester` → a claim subagent → its specialist | the specialist | nothing chains further |
 
 **When a capability an agent needs is absent**, it says so, degrades to in-context work, and marks anything that needed the missing capability unverifiable. It does not quietly substitute the nearest available evidence — a unit fixture modelling N subagents is not a run of N subagents, and reporting it as one is the failure `terylon-test` exists to prevent.
@@ -452,7 +452,7 @@ test (skill, main thread — holds the write-back gate, reports token spend)
     └── update-work-item-checklist (write) . terylon-forge; the comment, then the annotated criteria
 ```
 
-The forge appears only at the ends, in `terylon-forge`, and which forge is `resolve-forge`'s answer. The two `update-*-checklist` transports read the plan and the criteria and write the answers back; they hold no `Agent`, so the verification cannot happen in their context. Two things sit above them, mirroring the development pipeline: the `tester` agent drives the run, and the `test` skill hosts the one gate a subagent cannot — consent before the write — and reports the run's token spend, exactly as `develop` and `leader` do. `code-reviewer` sits below `pr-reviewer`, so there the transport dispatches; here the caller drives and the transports only read and write.
+The forge appears only at the ends, in `terylon-forge`, and which forge is `resolve-forge`'s answer. The two `update-*-checklist` transports read the plan and the criteria and write the answers back; they hold no `Agent`, so the verification cannot happen in their context. Two things sit above them, mirroring the development pipeline: the `tester` agent drives the run, and the `test` skill hosts the one gate a subagent cannot — consent before the write — and reports the run's token spend, exactly as `develop` and `leader` do. In a review of somebody else's pull request `code-reviewer` sits below `pr-reviewer`, so there the transport dispatches; here the caller drives and the transports only read and write.
 
 The two executors are the **execution layer**. They run the artifact and report facts — commands, exit statuses, case names, observed state — while the engine keeps the judgment about what a result means. `run-ui-flows` is separate purely because of its dependency class: a checklist walker that needs only a shell must not drag in a browser stack, so the plugin ships no `.mcp.json` for it and reports the capability as absent instead.
 

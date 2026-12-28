@@ -58,7 +58,7 @@ Everyone working through pull requests, on either platform — directly for the 
 
 **Agent:**
 
-- **`pr-reviewer`** — audit of someone else's PR: isolated worktree, multi-lens adversarially verified pass, posting the confirmed findings in a single round.
+- **`pr-reviewer`** — audit of someone else's PR: isolated worktree, multi-lens adversarially verified pass, and the confirmed findings returned for your approval. The main thread asks and dispatches it again to post them in a single round; `--auto` posts at once. Given findings somebody else gathered, as `leader` does, it reviews nothing and only posts.
 
 ## Dependencies
 

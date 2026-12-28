@@ -203,8 +203,8 @@ develop (skill, main thread — holds the gates)
     ├── architecture-reviewer
     ├── edge-case-reviewer ┘
     └── whole-branch review:
-        ├── code-reviewer   (no PR — the usual case)
-        └── pr-reviewer ──▶ code-reviewer  (a PR exists)
+        ├── code-reviewer   (with or without a PR)
+        └── pr-reviewer     (a PR is open: posts those findings, once approved)
 ```
 
 Annotate the edges with what the reader cannot infer from the shape: which branches run in parallel, which are conditional and on what, which direction data flows.

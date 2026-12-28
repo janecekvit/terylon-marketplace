@@ -131,6 +131,7 @@ findings:
     endLine: <int>
     kind: inline | wide
     severity: blocker | issue | nit
+    verification: upheld | disputed | none   # none: no skeptic checked it
     why: <1-3 sentences>
     suggestedReplacement: |   # inline only
       <exact replacement text>
@@ -152,4 +153,4 @@ Plus a one-line summary: how many candidates were gathered, how many survived ve
 
 Your lenses and skeptics sit one level below you, and by default Claude Code nests subagents three layers below the main conversation (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` changes that). Dispatched at depth 1 or 2 you have room for them.
 
-**At depth 3 you are given no `Agent` tool** — the case when `leader` dispatches `pr-reviewer` and `pr-reviewer` dispatches you. Then read the diff through each lens yourself, and say in the summary that no finding was verified by an independent skeptic.
+**At depth 3 you are given no `Agent` tool** — the case when an agent dispatches `pr-reviewer` and `pr-reviewer` dispatches you. Then read the diff through each lens yourself, return `verification: none` with every finding, and say in the summary that no independent skeptic checked them.

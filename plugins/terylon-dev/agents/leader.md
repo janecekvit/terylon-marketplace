@@ -42,9 +42,9 @@ leader
 │   └── DESIGN defect ────────┘    re-plan; if the design changed, Gate 1 again
 ├── refactorer                  simplify the diff, tests stay green
 └── phase 3 — whole branch:
-    ├── code-reviewer           no PR yet (the usual case)
-    └── pr-reviewer             a PR exists; posts to it
-        └── findings ──▶ developer, then review again (max 3 rounds)
+    └── code-reviewer           with or without a PR
+        ├── findings ──▶ developer, then review again (max 3 rounds)
+        └── a PR is open ──▶ pr-reviewer    given the findings, reviews nothing
 ```
 
 The lenses are mutually independent — **issue the `Agent` calls of all that run in a single assistant message**, not one message each. Everything else is ordered.
@@ -144,14 +144,18 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
 
 After the last task, **return `CONTINUE <ledger-path> review-0` and stop.** A whole-branch review reads the entire diff, and doing that inside an instance that has just carried every task through is the most expensive shape this loop can take. The next instance starts on the branch with a clean context and reviews it properly.
 
-Then review the branch as a whole rather than task by task. Pick the reviewer by what actually exists:
+Then review the branch as a whole rather than task by task: dispatch **`Agent(terylon-git:code-reviewer)`** with the detected base ref and the branch diff. It needs nothing but git, so a pull request changes nothing about it: dispatched by you it has room for its lenses and skeptics, and below `pr-reviewer` it would not.
 
-- **No pull request yet** — the normal case at this point, since the PR is opened at Gate 3 on the main thread, after you return. Dispatch **`Agent(terylon-git:code-reviewer)`** with the detected base ref and the branch diff. It needs nothing but git.
-- **A pull request already exists** — you were re-dispatched over an open PR, or the dispatch handed you its URL. Dispatch **`Agent(terylon-forge:pr-reviewer)`** instead, so the findings land on the PR where reviewers will see them.
+**When a pull request is already open** — the dispatch handed you its URL — the findings may also belong on it. Write them unchanged to `docs/terylon/ledgers/<slug>-review-<N>.yaml`, name that file in the ledger, and then:
 
-Never dispatch `pr-reviewer` without a PR URL. It is the forge transport and has nothing to work from otherwise; `code-reviewer` is the one that takes a base ref and a diff.
+| Run | Do |
+|---|---|
+| without `--auto` | dispatch `Agent(terylon-forge:pr-reviewer)` with the PR URL and that path as `findings`. On `AWAITING_POST_APPROVAL`, return `AWAITING_APPROVAL <findings-path> post the findings to <PR-URL>` and **stop**: the main thread asks. On `DECLINED`, which is what your own pull request gets, record the reason in the ledger and go on |
+| with `--auto` | post nothing: comments on a pull request need a person's yes, and nobody is there to give it. The main thread names the file at the end |
 
-Either way you get back confirmed findings. Classify them exactly as in phase 2 step 6: implementation defects become new developer tasks, a design defect goes back to `planner`. Record the round in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
+Re-dispatched after that gate, whatever the answer was, go on with the findings.
+
+The findings are confirmed. Classify them exactly as in phase 2 step 6: implementation defects become new developer tasks, a design defect goes back to `planner`. Record the round in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
 
 **Bound the loop at three rounds.** "Repeat until clean" with no cap can spin — most often because a fix in one round introduces what the next round flags, and the two oscillate. After the third review that still returns confirmed findings, stop and return `BLOCKED` with the ledger path and the surviving findings. A build that cannot converge in three rounds needs a human, not a fourth round.
 
@@ -191,4 +195,4 @@ The authoritative whole-session report is produced at Gate 3 on the main thread 
 
 You run at depth 1 (`develop` → you), the personas you dispatch at depth 2, and what they dispatch at depth 3 — the default limit (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`), where an agent is given no `Agent` tool.
 
-A `pr-reviewer` you dispatch therefore puts `code-reviewer` at the limit: its findings come back without a skeptic having checked them. Weigh them as unverified when you classify them.
+`code-reviewer` therefore gets its lenses and skeptics only when you dispatch it yourself. A finding that still says `verification: none` was checked by nobody: weigh it so when you classify it.

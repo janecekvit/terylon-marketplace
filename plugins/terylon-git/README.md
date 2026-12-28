@@ -68,4 +68,4 @@ The boundary is enforced by the same test in both directions. `delegate-to-repo-
 /terylon-git:code-review
 ```
 
-`code-reviewer` is an agent, not a command — it is dispatched by `pr-reviewer` (in `terylon-forge`) or directly when you want a thorough pass over a local branch.
+`code-reviewer` is an agent, not a command — it is dispatched by `leader` (in `terylon-dev`), by `pr-reviewer` (in `terylon-forge`), or directly when you want a thorough pass over a local branch.

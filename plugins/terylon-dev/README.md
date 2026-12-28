@@ -45,9 +45,10 @@ develop (skill, main thread — the only place that can ask the user)
     │   └── <repo-local specialist>      conditional; capability gate below
     ├── refactorer                       simplify while tests stay green
     └── whole-branch review:
-        ├── code-reviewer                no PR yet — the usual case
+        ├── code-reviewer                with or without a PR
         │   └── code defect ──▶ developer, then review again (max 3 rounds)
-        └── pr-reviewer ──▶ code-reviewer  a PR exists; findings land on it
+        └── pr-reviewer                  a PR is open: posts those findings, once
+                                         you agreed; reviews nothing itself
                                          ▲
                               Gate 3 ────┘  PR / finish ... asks
                                             └── /code-review ultra   offered, never launched
@@ -76,7 +77,7 @@ The `<repo-local specialist>` branches are **not part of this plugin**. A target
 
 **Agents:**
 
-- **`leader`** — owns the iteration loop: dispatches the other agents, reads their reports, decides on the next round, keeps the ledger. At a gate it returns control upwards. For the whole-branch review at the end it dispatches `terylon-git:code-reviewer`, or `terylon-forge:pr-reviewer` when a pull request already exists and the findings should land there.
+- **`leader`** — owns the iteration loop: dispatches the other agents, reads their reports, decides on the next round, keeps the ledger. At a gate it returns control upwards. For the whole-branch review at the end it dispatches `terylon-git:code-reviewer`; when a pull request is already open, `terylon-forge:pr-reviewer` posts those findings to it once the user agreed.
 - **`planner`** — turns an agreed brief into a design and a bite-sized TDD plan, grounded in the codebase via `Explore`. It never guesses — when something is unclear it returns `NEEDS_CLARIFICATION`.
 - **`developer`** — implements a single task test-first: red → green → refactor → commit → self-review.
 - **`debugger`** — on a test failure it proceeds systematically: hypothesis → reproduction → minimal fix.
