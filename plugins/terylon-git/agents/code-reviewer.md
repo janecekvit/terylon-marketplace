@@ -1,7 +1,7 @@
 ---
 name: code-reviewer
 description: "Use for a thorough review pass over a diff: multi-lens fan-out plus adversarial verification, returning only the findings that survive. Takes a base ref and a diff — no PR URL, no forge access — so it works on a local branch as well as on a pull request. It returns findings: no Edit, no posting, and the reviewed branch is never modified."
-model: opus
+model: inherit
 color: red
 tools: [Bash(git *), Read, Grep, Glob, Write, Agent]
 disallowedTools: [Edit]

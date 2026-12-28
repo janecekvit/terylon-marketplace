@@ -98,9 +98,9 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
 
 ### Phase 2 — build
 
-**Run `run-build-loop`** (loaded by name, from this plugin) against the approved plan and act as its controller. It owns the mechanics this section does not repeat: the ledger that survives a compaction, the pre-flight scan of the plan before Task 1, the bounded fix rounds with their model escalation, and how to pick a tier per role. Do not hand-roll your own per-task loop. For each plan task:
+**Run `run-build-loop`** (loaded by name, from this plugin) against the approved plan and act as its controller. It owns the mechanics this section does not repeat: the ledger that survives a compaction, the pre-flight scan of the plan before Task 1, and the bounded fix rounds with their model escalation. Do not hand-roll your own per-task loop. For each plan task:
 
-1. **Implement** — `Agent(terylon-dev:developer)` with a single-task brief (goal, in-scope files, acceptance criteria as concrete test cases, **the path to the planner's grounding map**), a report-file path, a **worklog path**, and a **turn budget**. The grounding map is the codebase reading the planner did **once** for the work item; passing it by path is what stops each task re-grounding from a cold `Explore`. Model tier: `sonnet` for mechanical tasks, `opus` for integration-heavy or judgment-heavy ones.
+1. **Implement** — `Agent(terylon-dev:developer)` with a single-task brief (goal, in-scope files, acceptance criteria as concrete test cases, **the path to the planner's grounding map**), a report-file path, a **worklog path**, and a **turn budget**. The grounding map is the codebase reading the planner did **once** for the work item; passing it by path is what stops each task re-grounding from a cold `Explore`. Name no model: the agent inherits the session's.
 
    **The turn budget is not optional and 40 is the default.** An implementer's cost grows with the **square** of its turn count, and it is the one tier this loop gives no boundary to — so without a budget nothing bounds it at all. A budget converts one quadratic instance into several shorter ones at the cost of one handover each.
 
@@ -175,8 +175,6 @@ Under `--auto` you continue without the pause, as at every other gate — but st
 The build is the session's most expensive tier, and it is measured continuously without your involvement: a `SubagentStop` hook in `terylon-core` appends one spend event per completed agent to `docs/terylon/monitoring/<session>-spend.jsonl`. You do not have to remember to measure, and a run that ends badly is measured anyway.
 
 **You do not act on the number.** There is no spend threshold, no model downgrade and no effort reduction in this loop: the metric is not calibrated for one. You yield at a **boundary**, never because a figure crossed a line.
-
-Pick model tiers per role as `run-build-loop` describes: from the task's nature, not from how much the run has already spent.
 
 The authoritative whole-session report is produced at Gate 3 on the main thread through `measure-token-spend`.
 

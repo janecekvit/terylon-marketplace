@@ -1,7 +1,7 @@
 ---
 name: pr-reviewer
 description: "Use when auditing someone else's pull request, on Azure DevOps or GitHub — checks eligibility, builds the PR diff, dispatches code-reviewer for the thorough review, and posts the confirmed findings back to the PR. Trigger: 'review this PR', a foreign PR URL."
-model: opus
+model: inherit
 color: red
 tools: [Bash(git *), Read, Grep, Glob, Write, Agent, Bash(gh *), mcp__ado__*]
 disallowedTools: [Edit]

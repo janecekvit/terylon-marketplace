@@ -1,6 +1,6 @@
 ---
 name: run-build-loop
-description: Use when executing an approved implementation plan task by task with a fresh implementer subagent per task. Defines the ledger that survives compaction, the pre-flight scan of the plan, the bounded fix-round loop after a review, and how to pick a model per role. For the controller of the loop, not for the implementer.
+description: Use when executing an approved implementation plan task by task with a fresh implementer subagent per task. Defines the ledger that survives compaction, the pre-flight scan of the plan, the bounded fix-round loop after a review, and when a stuck agent gets a stronger model. For the controller of the loop, not for the implementer.
 allowed-tools: Read Grep Glob Write Bash(git *)
 ---
 
@@ -8,7 +8,7 @@ allowed-tools: Read Grep Glob Write Bash(git *)
 
 The controller's mechanics for executing a plan: **fresh implementer per task, review after each task, bounded fix rounds, ledger throughout.**
 
-This is the half of the loop that is not obvious from the loop's shape. Which personas get dispatched and in what order is the controller's own definition; what follows is the state-keeping, the escalation and the model economics that make the loop survive a long run.
+This is the half of the loop that is not obvious from the loop's shape. Which personas get dispatched and in what order is the controller's own definition; what follows is the state-keeping, the escalation and the run economics that make the loop survive a long run.
 
 ## The ledger is a recovery map, not a diary
 
@@ -56,7 +56,7 @@ A review that returns findings starts a fix round. **Five rounds, and the escala
 
 | Round | Who fixes |
 |---|---|
-| 1-3 | a fresh implementer on the same tier, briefed with the findings and the path to the task's report |
+| 1-3 | a fresh implementer on the session's model, briefed with the findings and the path to the task's report |
 | 4-5 | a fresh implementer on a model at least one tier above the one that got stuck |
 
 Each round is followed by a **scoped re-review** of the fix diff only, through the lenses that diff touches — not a re-review of the whole task.
@@ -65,26 +65,11 @@ Each round is followed by a **scoped re-review** of the fix diff only, through t
 
 Repeating a round that is not converging is the failure this bound exists to prevent: most often a fix in one round introduces what the next flags, and the two oscillate indefinitely.
 
-## Model selection
+## Which model an agent runs on
 
-Use the least capable model that can do the role. The saving is real and it compounds across a build of N tasks.
+**The session's.** Every agent inherits it, so a dispatch names no model: whoever started the run chose the model for the work, and a controller that picks a cheaper one for a task it judges mechanical usually pays for it in turns.
 
-| Role | Tier |
-|---|---|
-| Implementer, plan text contains the code to write | cheapest — this is transcription plus testing |
-| Implementer, 1-2 files with a complete spec | cheap |
-| Implementer, multi-file with integration concerns | standard |
-| Implementer, design judgment or broad codebase understanding | most capable |
-| Reviewer | scaled to the diff's size, complexity and risk |
-| Scoped re-review of a small fix diff | cheap to mid |
-| Whole-branch review at the end | most capable |
-| Fix rounds 4-5 | one tier above whatever got stuck |
-
-Two rules that decide the rest:
-
-**Always name the model explicitly in a dispatch.** An omitted model inherits the session's, which is usually the most capable and most expensive one, and silently defeats every row above.
-
-**Turn count beats token price.** Cost and wall-clock scale with how many turns a subagent takes, and the cheapest models routinely take two to three times the turns on multi-step work — costing more in total. Keep a mid tier as the floor for reviewers and for any implementer working from prose rather than from code in the plan.
+**A higher tier is an escalation for an agent that is stuck**, and rounds 4-5 above are where it happens. Name the model in that one dispatch. When the session already runs on the highest tier there is, the round keeps it.
 
 ## A long run is itself the cost, whichever agent is having it
 

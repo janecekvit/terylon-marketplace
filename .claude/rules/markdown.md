@@ -60,6 +60,7 @@ An agent is not a skill, and its frontmatter is the plugin agent specification's
 ---
 name: <slug>                    # = the file name
 description: Use when <trigger>
+model: inherit                  # every agent; a dispatch names a model only to escalate a stuck one
 tools: [Read, Grep, Glob, Agent]
 disallowedTools: [Edit, Write]  # read-only lenses need this
 skills: [<name>, …]             # skills this agent may load, by name
