@@ -103,6 +103,4 @@ Editing a dependency column and leaving the diagram alone is the specific failur
 
 ## Name collisions
 
-When adding a skill or agent, verify its name does not collide with anything installed — see the collision check in `plugins/CLAUDE.md`.
-
-Check what *kind* of thing collides before renaming around it. The official `code-review` plugin ships a **command**, not a skill, so this repo's `code-review` **skill** coexists with it: different namespaces, and the reference repo ran the same pair for a year without trouble. The cost is that typing `/code-review` offers both, which is noise rather than breakage. Rename only when the collision is real.
+When adding a skill or agent, verify its name does not collide with anything installed — the check, and what kind of collision matters, is in `plugins/CLAUDE.md`, under *Name collision check*.

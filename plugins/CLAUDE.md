@@ -132,7 +132,7 @@ PR comment-addressing) follow this contract:
 | `--auto` | Apply / post mechanical actions immediately. Items requiring judgment still pause for review. |
 | `--dry-run` | Never write. Print the plan in chat and stop. |
 
-A skill that writes to a remote system MUST run an **eligibility check** before reading
+A skill that writes to a remote system runs an **eligibility check** before reading
 substantive data, and a **second eligibility re-check** immediately before writing — the
 remote state may have changed during analysis.
 
@@ -145,7 +145,7 @@ If a skill needs more than ~60 lines of API tables, request shapes, or enum enco
 ### External MCP server prerequisites
 
 When a skill calls tools from a third-party MCP server (e.g. `mcp__ado__*` from
-Microsoft's remote Azure DevOps MCP server), the skill MUST:
+Microsoft's remote Azure DevOps MCP server), the skill must:
 
 - List the server in its `## Prerequisites` section with a one-line install hint.
 - Include the relevant `mcp__<server>__*` wildcard in the frontmatter `allowed-tools`.
@@ -186,7 +186,7 @@ calling plugin's own root, so each skill picks up its own plugin's version regar
 which other plugins are installed. `<skill-name>` is the slug of the skill posting the
 comment (matches the `name` field in its own frontmatter).
 
-`<model>` is the model the run executes under (e.g. `opus-4.8`); the skill knows it from
+`<model>` is the model the run executes under (e.g. `opus-5.6`); the skill knows it from
 itself, as no environment variable exposes it. `<effort>` comes from the `CLAUDE_EFFORT`
 environment variable (e.g. `xhigh`). **When `CLAUDE_EFFORT` is unset, omit the entire
 ` · <model> / <effort>` segment** rather than emitting a partial one.
@@ -214,14 +214,12 @@ CLI vs API), prefer **delegation over duplication**:
   the engine via a documented sub-skill contract (flags + return shape).
 
 Example: `code-review` is the engine; `review-pr` is transport (PR URL → diff →
-call `code-review` → format findings → post through the `post-pr-thread` operation). The two now live in
-**different plugins** — the engine in `terylon-git`, the transport in `terylon-forge` —
-which changes nothing about how they compose: `review-pr` loads `code-review` **by name**,
-and `terylon-forge` declares `dependencies: ["terylon-git"]` so the engine is always
-present. A split like this is the normal outcome when an engine has no forge dependency:
-put it in the lowest plugin that can host it, and let the transports depend upwards.
+call `code-review` → format findings → post through the `post-pr-thread` operation). They live in
+**different plugins** — the engine in `terylon-git`, the transport in `terylon-forge` — which is the
+normal outcome when an engine has no forge dependency: put it in the lowest plugin that can host it,
+and let the transports depend upwards and load it **by name**.
 
-**A transport names operations, never tools.** The engine owns the tool surface; a transport that restates a call shape becomes a second place to fix when the surface moves — and it moves. `@azure-devops/mcp` 2.9.0 consolidated every tool into action-based forms, renaming all but one of them and turning `projectName` into `project`; because every schema is `additionalProperties: false`, each stale name fails the whole call rather than degrading. The marketplace had those names copied across nine files and would have failed on first contact. It moved again when the server became Microsoft's remote one, which kept that action-based surface but added `orgName` to every tool, dropped the identity lookup and moved the namespace to `mcp__ado__*` — and again only `forge-ops` changed.
+**A transport names operations, never tools.** The engine owns the tool surface; a transport that restates a call shape becomes a second place to fix when the surface moves — and it moves. Every schema is `additionalProperties: false`, so a stale name fails the whole call rather than degrading.
 
 So a transport writes ``the `update-pr-description` operation``, not the tool it resolves to. When the server changes, one file changes.
 
@@ -297,9 +295,7 @@ terylon-os (no dependencies)                       Terylon itself: /mcp + a skil
 
 **The two adapters are siblings of the role plugins, not layers under them.** Nothing declares an adapter: the consumer enables the one their repositories are hosted on, and the port arrives as its dependency. A consumer therefore enables **two** keys — a role plugin and an adapter.
 
-`terylon-forge` **replaced `terylon-devops`**, which no longer exists. That plugin mixed two things: the transports, which were portable and are now the port, and the Azure DevOps mechanics, which were not and are now `terylon-ado`. The engine skill `ado-mcp` became `forge-ops`, and the MCP namespace moved with the server, from `mcp__plugin_terylon-devops_ado__*` to `mcp__plugin_terylon-ado_ado__*` — and, with Microsoft's remote server registered at the user scope, to `mcp__ado__*`.
-
-`terylon-core` is the **root**, not a second leaf. It needs neither git nor a forge, only a shell and the local session transcripts, and every other plugin sits on it. It **replaced `terylon-metrics`**, which no longer exists, and its arrival removed the `superpowers` dependency: `write-plan` and `run-build-loop` replaced two of those skills, `finish-branch` in `terylon-git` a third, and the remaining three were dropped because `developer`, `refactorer` and `debugger` already carried them in their own prose. A skill that only restates what the persona says costs cache-write to load and buys nothing.
+`terylon-core` is the **root**, not a second leaf. It needs neither git nor a forge, only a shell and the local session transcripts, and every other plugin sits on it. **Do not add a skill that only restates what a persona already says**: it costs cache-write to load and buys nothing. The plugins and skills that were renamed or removed are in `docs/onboarding/migrating.md`.
 
 ### Where a component belongs
 
@@ -310,25 +306,25 @@ terylon-os (no dependencies)                       Terylon itself: /mcp + a skil
 | one plugin | that plugin |
 | several plugins | their lowest common ancestor |
 
-Two failure modes, and both have happened here:
+Two failure modes:
 
 | Symptom | What it means | Worked example |
 |---|---|---|
-| A component in the root that only one plugin loads | the root installs for everyone, so everyone pays for it | `write-plan` and `run-build-loop` sat in `terylon-core` and moved to `terylon-dev` |
-| A component in a plugin whose dependency it never exercises | the plugin's own boundary claim becomes false | `delegate-to-repo-agents` sat in `terylon-git` and never called git; it moved to `terylon-core` |
+| A component in the root that only one plugin loads | the root installs for everyone, so everyone pays for it | `write-plan` and `run-build-loop` belong in `terylon-dev`, their only consumer |
+| A component in a plugin whose dependency it never exercises | the plugin's own boundary claim becomes false | `delegate-to-repo-agents` never calls git, so it belongs in `terylon-core` and not in `terylon-git` |
 
-**The test is what a component exercises, never who calls it.** `delegate-to-repo-agents` mentions `git checkout` and `git status` three times — as examples of what a write-capable agent can do, not as calls it makes. Its `allowed-tools` is `Read, Grep, Glob`. Reading the mentions rather than the tool list is what kept it in the wrong plugin.
+**The test is what a component exercises, never who calls it.** `delegate-to-repo-agents` mentions `git checkout` and `git status` — as examples of what a write-capable agent can do, not as calls it makes. Its `allowed-tools` is `Read, Grep, Glob`. Read the tool list, not the mentions.
 
 #### The one exception: a port and its adapters
 
 **`terylon-forge` loads `forge-ops`, which lives in a plugin above it. Every upward load in this marketplace is that one load, made from three different places, and it is deliberate.**
 
-The rule above would put a component every transport loads into the lowest plugin that reaches it. Applied here it would put the Azure DevOps mechanics into the port, and every GitHub repository would install an Azure DevOps MCP server it has no account on. That is the outcome the split exists to prevent, so the placement rule yields to a **port and adapter** relationship:
+The rule above would put a component every transport loads into the lowest plugin that reaches it. Applied here it would put the Azure DevOps mechanics into the port, and every GitHub repository would install them. That is the outcome the split exists to prevent, so the placement rule yields to a **port and adapter** relationship:
 
 | Side | Declares | Holds |
 |---|---|---|
 | `terylon-forge` — the port | the operation catalog, and a dependency on `terylon-git` only | the transports, `pr-reviewer`, `resolve-forge` |
-| `terylon-ado`, `terylon-github` — the adapters | a dependency on `terylon-forge` | one skill each, both named `forge-ops` |
+| `terylon-ado`, `terylon-github` — the adapters | a dependency on `terylon-forge` | a skill named `forge-ops` each; `terylon-ado` adds `connect` and `check-access` for its server |
 
 So the **dependency** edge still points down; only the **load** points up. Three rules keep that honest, and none of them is optional:
 
@@ -345,11 +341,12 @@ So the **dependency** edge still points down; only the **load** points up. Three
 | `terylon-core` | `delegate-to-repo-agents`, `measure-token-spend` | — |
 | `terylon-git` | `create-workspace`, `code-review`, `finish-branch` | `code-reviewer` |
 | `terylon-forge` | `resolve-forge`, `create-pr`, `review-pr`, `write-pr-description`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist` | `pr-reviewer` |
-| `terylon-ado` | `forge-ops` (the ADO body) | — |
+| `terylon-ado` | `forge-ops` (the ADO body), `connect`, `check-access` | — |
 | `terylon-github` | `forge-ops` (the GitHub body) | — |
 | `terylon-product` | `create-user-story`, `create-feature` | — |
 | `terylon-dev` | `develop`, `brainstorm`, `write-plan`, `run-build-loop`, `background-run` | `leader`, `planner`, `developer`, `debugger`, `refactorer`, `security-reviewer`, `performance-reviewer`, `architecture-reviewer`, `edge-case-reviewer` |
 | `terylon-test` | `test`, `verify-test-plan`, `run-build-and-tests`, `run-ui-flows` | `tester` |
+| `terylon-os` | `briefing`, `add-goal`, `review-plan`, `show-story`, `merge-gate`, `hand-over`, `lead` | — |
 
 `terylon-core` also ships the `SubagentStop` hook that records per-agent spend continuously, the `SessionStart`, `PostToolUseFailure`, `PostToolUse` and `Stop` hook `prompt-knowledge-search.js` that points a session with Terylon's knowledge tools at its knowledge base, asks one that hit obstacles and proposed nothing for a note once at its end, and stays silent everywhere else, plus `shared/oet.js`, `shared/weights.json` and `shared/transcript.js`. The last is the one place that reads a transcript's usage: the hook and `measure-token-spend` both call it, so neither can drift on how a response's repeated records are collapsed.
 
@@ -415,30 +412,27 @@ develop (skill, main thread — holds the gates)
 
 The `<repo-local specialist>` branches are **not ours**. A target repository may ship its own agents — a stack-specific implementer, a domain reviewer — and a persona dispatches one when it covers the technology more specifically than a generic persona can. Most repositories ship none, and the branch simply does not occur. The convention lives in the `delegate-to-repo-agents` skill in `terylon-core`, loaded by name, and **the gate is a capability test**: may the candidate change the files under examination? `Edit`, `Write` and **unrestricted `Bash`** all mean yes — `sed -i` rewrites a file as surely as `Edit` does — so `disallowedTools: [Edit, Write]` alone settles nothing. Every shorthand for this rule fails in the same direction, permissively; the skill states the test and the shorthands are not repeated here on purpose.
 
+**When you write a persona, express in its tool list whatever the tool list can express, and bind the rest inline.** `code-reviewer` reads diffs and history, so it declares `Bash(git *)` and the question never arises. `debugger` and `tester` must run the target repository's own commands, which no scope can enumerate, so they carry the constraint in their own hard rules, where it binds whether or not a skill is ever loaded. An open `Bash` under a `disallowedTools: [Edit, Write]` that reads as a guarantee is the combination to avoid.
+
 `develop` is a skill rather than an agent because only the main thread can prompt the user. Everything below it is dispatched and reports back. `brainstorm` is a skill for the same reason and sits at the same level: it is loaded, not dispatched, and it runs in `develop`'s own context because it does nothing but ask.
 
 **`brainstorm` is Gate 0's second mode, not a step before it.** It ends where that gate ends — at an approved seed-spec — so making it a preceding step would put two intakes in a row. The seam against `planner` is what keeps them from overlapping: `brainstorm` settles *what and why* and may never name a file path, `planner` settles *how* and must.
 
-### One measured limit on dispatched agents
+### What a dispatched agent holds
 
-Found by running this pipeline against itself rather than by reading the specification.
+**A skill loaded by name carries instructions, not capability.** The `skills:` field lets an agent open a skill's prose; it does not hand over the tools that prose tells it to call. So **every agent must declare in its own `tools:` each tool the skills it loads will use** — the ADO namespace for an agent driving `update-pr-checklist`, `Bash(node *)` for one running `measure-token-spend`.
 
-**A skill loaded by name carries instructions, not capability.** The `skills:` field lets an agent open a skill's prose; it does not hand over the tools that prose tells it to call. So **every agent must declare in its own `tools:` each tool the skills it loads will use** — the ADO namespace for an agent driving `update-pr-checklist`, `Bash(node *)` for one running `measure-token-spend`. The `tester` shipped a release documented as driving two ADO transports while declaring no ADO namespace at all, and its first real run returned `BLOCKED` for precisely that reason.
+**Subagents nest three layers below the main conversation by default**, and an agent at the limit is given no `Agent` tool; `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` changes the limit (the Claude Code documentation, read 2026-12-28). The chains above use all three:
 
-**When a capability an agent needs really is absent**, it says so, degrades to in-context work, and marks anything that needed the missing capability unverifiable. It does not quietly substitute the nearest available evidence — a unit fixture modelling N subagents is not a run of N subagents, and reporting it as one is the failure `terylon-test` exists to prevent.
+| Chain | At the limit | So |
+|---|---|---|
+| `develop` → `leader` → a persona → its `Explore` or specialist | the `Explore` or the specialist | it grounds itself; nothing chains further |
+| `develop` → `leader` → `pr-reviewer` → `code-reviewer` | `code-reviewer` | it reads every lens in its own context, and no skeptic checks its findings |
+| `test` → `tester` → a per-claim subagent → its specialist | the specialist | nothing chains further |
 
-#### Retired: nested dispatch, and the tester's ADO namespace
+**When a capability an agent needs is absent**, it says so, degrades to in-context work, and marks anything that needed the missing capability unverifiable. It does not quietly substitute the nearest available evidence — a unit fixture modelling N subagents is not a run of N subagents, and reporting it as one is the failure `terylon-test` exists to prevent.
 
-This section used to carry two further limits in the present tense. **Both were re-probed on 2026-08-14 against the installed plugins and neither holds.** They are recorded here as history so the next reader does not rediscover them from a stale claim.
-
-| Retired claim | What the probe returned |
-|---|---|
-| `Agent` in an agent's `tools:` does not grant nested dispatch; only the main thread was observed to hold a dispatch tool | `Agent=HELD` on both `terylon-dev:leader` and `terylon-test:tester`; the leader then **invoked** it and its child returned `PONG`. Proven by invocation, not by introspection. |
-| `tester` declares no ADO namespace and returns `BLOCKED` | `ADO_NAMESPACE: HELD` — fixed in a later release. |
-
-**The fan-outs drawn throughout these files are therefore descriptive, not aspirational.** They were qualified for as long as the first claim stood; that qualification is gone.
-
-One narrower finding from the same probe **does** still hold, and is not retired: `leader` reports `TODOWRITE: ABSENT`, so a controller cannot keep a visible task list of its own. The ledger is what it has instead, which is why `run-build-loop` specifies the ledger the way it does.
+`leader` holds no task-list tool. The ledger is what it has instead, which is why `run-build-loop` specifies the ledger the way it does.
 
 Given several work items, `develop` runs this chain once per item with the leaders **concurrent** — one seed-spec, worktree and branch each. The shape does not change; it multiplies. Gates stay on the main thread and are hosted as each leader returns, which is also why every question has to name its work item.
 
@@ -486,4 +480,4 @@ find ~/.claude/plugins/cache \
 
 The `-not -path "*/terylon/*"` matters once this marketplace is installed locally, or the check matches its own cached copy and every name looks taken.
 
-**Check what kind of thing collides before renaming around it.** The official `code-review` plugin ships a *command*; this repo's `code-review` is a *skill*. Different namespaces, and the reference repo ran the same pair for a year without trouble. The visible cost is that typing `/code-review` offers both — noise, not breakage. An earlier rename to `review-diff` was reverted once that was actually verified.
+**Check what kind of thing collides before renaming around it.** The official `code-review` plugin ships a *command*; this repo's `code-review` is a *skill*. Different namespaces, so the visible cost is that typing `/code-review` offers both — noise, not breakage. Rename only when the collision is real.

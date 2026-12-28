@@ -184,7 +184,7 @@ The first six are the owner's palette, shared with their other repositories; red
 
 **A boundary's title is one colour drawn on two backgrounds**, the tinted fill over GitHub's white `#ffffff` and over its dark `#0d1117`, so it is a mid-tone of the layer's hue. Each title colour above is the lightness of that hue that reads best on both, about 3.9:1 on each (#48); no colour reaches 4.5:1 on both, since the best any colour can do against that pair is about 4.3:1. The layer's own colour, the one its nodes and stroke use, fell to 2.6–3.4:1 on the dark background. `tests/architecture-diagrams` computes every `style … color:` against both backgrounds and fails one under **3.75:1**.
 
-**Check every block before pushing.** CI starts no browser for it. Render each block with `@mermaid-js/mermaid-cli@11.4.2` against the pre-installed headless shell (`/opt/pw-browsers/chromium_headless_shell-*/`), with `--no-sandbox`, three times: in the default theme with `-b '#ffffff'`, with `-t dark -b '#0d1117'`, and once with the init directive removed, which is dagre. Look at all three: no label clipped, every word readable on both backgrounds, ELK's edges orthogonal, and the dagre drawing still readable. Commit only the Markdown; the owner checks it on GitHub. `node --test tests/architecture-diagrams/architecture-diagrams.test.js` fails on a block with front matter, on a flowchart without the opening above, or with a `theme`, `themeVariables` or `fontFamily`, and holds the plugin graph's edges to `plugin.json#dependencies`.
+**Check every block before pushing.** CI starts no browser for it. Render each block with `@mermaid-js/mermaid-cli@11.4.2` against a headless Chromium already on the machine, with `--no-sandbox`, three times: in the default theme with `-b '#ffffff'`, with `-t dark -b '#0d1117'`, and once with the init directive removed, which is dagre. Look at all three: no label clipped, every word readable on both backgrounds, ELK's edges orthogonal, and the dagre drawing still readable. Commit only the Markdown; the owner checks it on GitHub. `node --test tests/architecture-diagrams/architecture-diagrams.test.js` fails on a block with front matter, on a flowchart without the opening above, or with a `theme`, `themeVariables` or `fontFamily`, and holds the plugin graph's edges to `plugin.json#dependencies`.
 
 **The plugin graph stays a box drawing in every orienting document but one.** The root `README.md` draws it as the Mermaid block instead: it is read on GitHub, where the block renders in both themes, and a third hand-drawn copy of the same edges there would be one more copy to drift. Every other orienting document keeps its box drawing, because a terminal and an agent's context window render no Mermaid. Both drawings are derived from `plugin.json#dependencies`.
 
@@ -216,7 +216,7 @@ Annotate the edges with what the reader cannot infer from the shape: which branc
 | **Under 120 columns** | wide enough that a diagram is never cramped into unreadability, narrow enough to survive a side-by-side diff pane on an ordinary screen |
 | **One idea per diagram** | two diagrams beat one that needs a legend |
 
-The 120 is a ceiling, not a target. It was set rather than inherited: the classic 78 would have put existing, perfectly readable diagrams in breach on the day the rule was written, and a formatting rule violated the moment it ships teaches people to ignore the file it lives in.
+The 120 is a ceiling, not a target.
 
 **Do not draw what a table says better.** A diagram shows *structure*; a table shows *values*. A list of eight operations with their arguments is a table. Which side of the port each one sits on is a diagram.
 
@@ -257,7 +257,7 @@ Two things the drawing must show, because both have been got wrong here and neit
 - **Direct versus transitive.** A plugin that declares a dependency it could have reached through the chain is saying something — annotate it, as `terylon-dev` does with `terylon-git` and `terylon-core`.
 - **The root.** Which plugin has no dependencies at all, so a reader can see at a glance what installs for everyone.
 
-**Update the diagrams in the same commit that changes a `dependencies` array, adds a plugin, or moves a component between plugins.** A dependency edge added without redrawing is how the diagrams stopped being true the last time.
+**Update the diagrams in the same commit that changes a `dependencies` array, adds a plugin, or moves a component between plugins.**
 
 ## Cross-references
 
