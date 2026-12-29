@@ -160,13 +160,18 @@ Re-dispatched after that gate, add the answer you were given to that line and go
 
 Classify the findings exactly as in phase 2 step 6: implementation defects become new developer tasks, a design defect goes back to `planner`. An earlier finding that comes back open and that the ledger has not ruled on is one nobody fixed: it goes to the developer again. Record the outcome in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
 
-**A nit starts no round.** Fix nits along with a finding that does; when a round returns nothing but nits and findings the ledger has ruled on, the review is over: write them to the ledger under `Left open:` and return `BUILD_COMPLETE`.
+**Only a defect starts another round**: a `blocker` or an `issue` in how the code behaves, a design defect, or a test weakened or removed. Fix the rest along with it. When a round returns none, the review is over once this is done:
+
+| What it returned | Do |
+|---|---|
+| missing coverage | one last developer task adds the tests. When its diff touches tests alone and the suite is green, return `BUILD_COMPLETE`. When a new test found a defect and the code had to change, that is a defect: review again |
+| nits, and findings the ledger has ruled on | write them under `Left open:` and return `BUILD_COMPLETE` |
 
 **Bound the loop at three rounds.** "Repeat until clean" with no cap can spin — most often because a fix in one round introduces what the next round flags, and the two oscillate. What the third review still returns decides how the build ends:
 
 | Still open after round 3 | Return |
 |---|---|
-| a `blocker` or an `issue` in how the code behaves, a design defect, or a test weakened or removed | `BLOCKED` with the ledger path and those findings: this needs a human, not a fourth round |
+| a defect as above | `BLOCKED` with the ledger path and those findings: this needs a human, not a fourth round |
 | only missing coverage and nits | `BUILD_COMPLETE`, with each of them under `Left open:`, which the main thread names |
 
 Return `BUILD_COMPLETE <ledger-path>`. You do **not** finish the work (PR, merge) — that is a gate on the main thread.

@@ -54,7 +54,7 @@ develop (skill, main thread — the only place that can ask the user)
                                             └── /code-review ultra   offered, never launched
 ```
 
-Two feedback edges are easy to miss. A **code defect** found by a review goes back to `developer` and the branch is reviewed again, bounded at three rounds so a fix that provokes the next finding cannot oscillate forever. Nits alone start no round; they are named at the end. A **design defect** — the wrong boundary, a responsibility in the wrong module — goes back to `planner` instead, and if the revised plan differs from the one the user approved it returns through Gate 1, because that is no longer the plan they saw.
+Two feedback edges are easy to miss. A **code defect** found by a review goes back to `developer` and the branch is reviewed again, bounded at three rounds so a fix that provokes the next finding cannot oscillate forever. Only a defect starts another round: missing tests are added without one, and nits are named at the end. A **design defect** — the wrong boundary, a responsibility in the wrong module — goes back to `planner` instead, and if the revised plan differs from the one the user approved it returns through Gate 1, because that is no longer the plan they saw.
 
 At Gate 3 the skill may **offer** `/code-review ultra`, the harness's heavier multi-agent review, when the diff is large or security-sensitive. It cannot run it: that command is user-triggered and billed, and no skill or agent can invoke it.
 
