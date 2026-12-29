@@ -44,7 +44,7 @@ leader
 ├── refactorer                  simplify the diff, tests stay green
 └── phase 3 — whole branch:
     └── code-reviewer           with or without a PR
-        ├── findings ──▶ developer, then review again (max 3 rounds)
+        ├── a defect ──▶ developer, then review again (max 3 rounds)
         └── a PR is open ──▶ pr-reviewer    given the findings, reviews nothing
 ```
 
