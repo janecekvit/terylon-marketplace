@@ -42,7 +42,7 @@ The per-task review loop remains the net for conflicts that only appear once cod
 per task
 ├── dispatch a fresh implementer with a brief (goal, files, criteria as test cases, grounding-map path)
 ├── implementer implements test-first, runs the covering tests, commits, self-reviews
-├── review the task, through the lenses its diff touches
+├── review the task, through the lenses its diff touches (none for the only task: the branch review is its review)
 │   ├── clean ──────────────▶ record completion in the ledger, next task
 │   └── findings ──▶ fix round (below)
 └── record completion

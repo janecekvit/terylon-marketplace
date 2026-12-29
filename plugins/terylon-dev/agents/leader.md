@@ -37,8 +37,8 @@ leader
 │       └── fix ──▶ developer │
 ├── security-reviewer      ┐  │
 ├── performance-reviewer   │  │ after green, in parallel, read-only —
-├── architecture-reviewer  │  │ only those the task's diff touches
-├── edge-case-reviewer     ┘  │
+├── architecture-reviewer  │  │ only those the task's diff touches,
+├── edge-case-reviewer     ┘  │ and none when it is the only task
 │   ├── code defect ──▶ developer  (the common case)
 │   └── DESIGN defect ────────┘    re-plan; if the design changed, Gate 1 again
 ├── refactorer                  simplify the diff, tests stay green
@@ -112,7 +112,7 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
 
    Fixing a failing test is what the implementer exists to do, so it does not report `BLOCKED` over one, and a trigger waiting for that would never fire. A debugger instance costs a small fraction of the implementer it relieves, and it starts from a clean context on a problem the implementer has already failed at twice.
 4. **When the developer returns `NEEDS_CONTEXT`** — first pass the **grounding map by path**; the planner already produced it and it may already hold the answer. Dispatch a fresh `Agent(Explore)` **only for what the map does not cover**, and record in the brief **why** the map was insufficient. If it is a decision that belongs to the user, return `NEEDS_CLARIFICATION` upward.
-5. **Once tests are green — the review lenses this diff touches, in parallel.** Read the task's diff and dispatch, from one assistant message, each lens whose row it meets:
+5. **Once tests are green — the review lenses this diff touches, in parallel.** **A plan with one task gets none**: its diff is the whole branch, which phase 3 reviews through every lens, so go on to step 7 and write `Lenses: none, the only task` to the ledger. With more tasks, read the task's diff and dispatch, from one assistant message, each lens whose row it meets:
 
    | Lens | Runs when the diff |
    |---|---|
@@ -160,7 +160,12 @@ Re-dispatched after that gate, add the answer you were given to that line and go
 
 Classify the findings exactly as in phase 2 step 6: implementation defects become new developer tasks, a design defect goes back to `planner`. An earlier finding that comes back open and that the ledger has not ruled on is one nobody fixed: it goes to the developer again. Record the outcome in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
 
-**Bound the loop at three rounds.** "Repeat until clean" with no cap can spin — most often because a fix in one round introduces what the next round flags, and the two oscillate. After the third review that still returns confirmed findings, stop and return `BLOCKED` with the ledger path and the surviving findings. A build that cannot converge in three rounds needs a human, not a fourth round.
+**Bound the loop at three rounds.** "Repeat until clean" with no cap can spin — most often because a fix in one round introduces what the next round flags, and the two oscillate. What the third review still returns decides how the build ends:
+
+| Still open after round 3 | Return |
+|---|---|
+| a `blocker` or an `issue` in how the code behaves, a design defect, or a test weakened or removed | `BLOCKED` with the ledger path and those findings: this needs a human, not a fourth round |
+| only missing coverage and nits | `BUILD_COMPLETE`, with each of them in the ledger under `Left open:`, so the main thread can name them |
 
 Return `BUILD_COMPLETE <ledger-path>`. You do **not** finish the work (PR, merge) — that is a gate on the main thread.
 

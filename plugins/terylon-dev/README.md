@@ -40,8 +40,8 @@ develop (skill, main thread — the only place that can ask the user)
     ├── CONTINUE <ledger> task-N ───────▶ re-dispatched at once, asks nobody
     ├── security-reviewer     ┐
     ├── performance-reviewer  │ those the task's diff touches, from one
-    ├── architecture-reviewer │ message, parallel, read-only
-    ├── edge-case-reviewer    ┘
+    ├── architecture-reviewer │ message, parallel, read-only; none when
+    ├── edge-case-reviewer    ┘ the plan has one task
     │   └── <repo-local specialist>      conditional; capability gate below
     ├── refactorer                       simplify while tests stay green
     └── whole-branch review:
@@ -82,7 +82,7 @@ The `<repo-local specialist>` branches are **not part of this plugin**. A target
 - **`developer`** — implements a single task test-first: red → green → refactor → commit → self-review.
 - **`debugger`** — on a test failure it proceeds systematically: hypothesis → reproduction → minimal fix.
 - **`refactorer`** — once the tests are green it goes through the diff for simplification, reuse and consistency.
-- **`edge-case-reviewer`**, **`security-reviewer`**, **`performance-reviewer`**, **`architecture-reviewer`** — read-only review lenses running in parallel, each with its own angle. They propose, they do not edit. After a task `leader` runs only the ones its diff touches and the run names the rest; the review of the whole branch looks through all of them.
+- **`edge-case-reviewer`**, **`security-reviewer`**, **`performance-reviewer`**, **`architecture-reviewer`** — read-only review lenses running in parallel, each with its own angle. They propose, they do not edit. After a task `leader` runs only the ones its diff touches and the run names the rest, and none at all when the plan has one task; the review of the whole branch looks through all of them.
 
 Every persona here is **generic by design** — that is what lets the same pipeline run over any repository. Where the target repo ships an agent that knows the stack better, the persona delegates to it rather than approximating it, under the `delegate-to-repo-agents` convention from `terylon-core`. The persona keeps ownership: it verifies what returns, its report names the delegation, and its own return values are unchanged.
 

@@ -400,7 +400,7 @@ develop (skill, main thread — holds the gates)
     │   └── <repo-local specialist>    conditional; capability gate below
     ├── security-reviewer  ┐
     ├── performance-reviewer│ those the task's diff touches, read-only
-    ├── architecture-reviewer
+    ├── architecture-reviewer  none when the plan has one task
     ├── edge-case-reviewer ┘
     │   └── <repo-local specialist>    conditional; capability gate below
     ├── refactorer
