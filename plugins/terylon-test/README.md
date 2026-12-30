@@ -32,7 +32,7 @@ test (skill, main thread — holds the write-back gate, reports token spend)
     ├── update-pr-checklist (read) ......... terylon-forge: the test plan, and the work item it links
     ├── update-work-item-checklist (read) .. terylon-forge: the acceptance criteria of that work item
     ├── verify-test-plan ................... the engine: triage, coverage, routing, evidence
-    │   └── per-claim subagents            one round, claims are independent
+    │   └── claim subagents                one round; the small claims share one
     │       ├── run-build-and-tests        the build and the suite — a shell is enough
     │       ├── run-ui-flows               the interface, through browser automation
     │       └── <repo-local specialist>    conditional; capability gate, not frontmatter
@@ -53,7 +53,7 @@ The forge appears only at the ends, and lives in another plugin. The `update-*-c
 
 **Agent:**
 
-- **`tester`** — the role. Drives the run: reads the plan and the criteria, fans out one subagent per independent claim, keeps the fixture discipline, and refuses to tick what it did not run. No `Edit` and no writing to ADO before the gate; it holds `Bash`, so what actually binds it is the side-effect contract rather than a read-only label.
+- **`tester`** — the role. Drives the run: reads the plan and the criteria, fans out over the claims, with the small ones together in one subagent, keeps the fixture discipline, and refuses to tick what it did not run. No `Edit` and no writing to ADO before the gate; it holds `Bash`, so what actually binds it is the side-effect contract rather than a read-only label.
 
 ## The three classes
 

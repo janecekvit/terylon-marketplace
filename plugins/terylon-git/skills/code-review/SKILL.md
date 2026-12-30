@@ -59,7 +59,7 @@ This skill runs across many repos. It never hard-codes language rules. On each r
 2. **Per-folder `CLAUDE.md`** — for every directory that contains a changed file, walk up to the repo root reading any `CLAUDE.md` found along the way. De-dup; read each file once per review.
 3. **Per-language rules:** follow the conventions of the surrounding code and the consuming repo's `CLAUDE.md`.
 
-4. **Fallback** — where neither the surrounding code nor a `CLAUDE.md` settles a question, review that file with general principles only (see "Review focus" below). Do NOT warn about missing rules; just proceed.
+4. **Fallback** — where neither the surrounding code nor a `CLAUDE.md` settles a question, review that file with general principles only (see *Review focus* below), as *Where the conventions are silent* says.
 
 ## Review focus
 
@@ -90,6 +90,7 @@ Scope: N files changed (+X / -Y lines). Languages: <detected>.
 ### <finding summary>
 - Priority: issue | suggestion | nitpick
 - File: path/to/file.ext:line
+- Confidence: high | medium | low
 - Details: 1–2 sentences; cite rule / guideline if relevant.
 - Suggested Change: concrete snippet.
 
@@ -99,7 +100,6 @@ Scope: N files changed (+X / -Y lines). Languages: <detected>.
 ## Summary
 - Counts: issues N / suggestions M / nitpicks K
 - Top 3 to address before push / merge
-- At least one positive observation
 ```
 
 **Priority rubric:**
@@ -107,6 +107,14 @@ Scope: N files changed (+X / -Y lines). Languages: <detected>.
 - **issue** — correctness, security, data loss, thread safety, public-contract regression. Must address.
 - **suggestion** — design, clarity, testability, non-trivial performance. Worth addressing but not blocking.
 - **nitpick** — style beyond what automated tools enforce, minor naming, comment wording. Optional.
+
+**Confidence rubric**, for both outputs. It says how sure you are, never how much it matters:
+
+| Confidence | You |
+|---|---|
+| `high` | followed the failing path through the code, or ran a check that shows it |
+| `medium` | see it in the code, with one assumption you could not confirm — name the assumption |
+| `low` | find it plausible, and the repository does not settle it — say what would |
 
 ## Output — sub-skill callers
 
@@ -119,7 +127,8 @@ findings:
     endLine: <int>
     kind: line | conceptual
     severity: blocker | issue | nit
-    why: <1-3 sentence rationale>
+    confidence: high | medium | low
+    why: <1-3 sentence rationale; below high, also what is not confirmed>
     suggestedReplacement: |   # omit for conceptual
       <exact replacement text>
 ```
@@ -140,9 +149,9 @@ findings:
 - **Flagging auto-generated files** — skip `*.Designer.cs`, `moc_*.cpp`, `.pb.cc`, EF migrations, scaffolded proxies, build outputs. State once that they are excluded.
 - **Generating findings for pure renames / moves** — note that once and move on.
 - **Skipping `git fetch`** before diffing against a remote base — you'll diff stale refs.
-- **All-positive review** — if everything is fine, say so explicitly and still name one thing worth polishing.
+- **Filling an empty review** — when the diff holds nothing to report, say so and return no finding.
 - **Nitpick list longer than issues + suggestions** — prune. Review noise drowns signal.
 
-## When uncertain — echo
+## Where the conventions are silent
 
-If the diff touches territory not covered by the surrounding conventions or CLAUDE.md (new driver hook, unfamiliar submodule, generated-file pattern not in the skip list), **stop and ask the user** rather than fabricate findings. Echo the uncertainty explicitly.
+**Proceed, and name the uncertainty.** The caller is often an agent that cannot ask anyone, so a review that stops to ask returns nothing. When neither the surrounding code nor a `CLAUDE.md` settles a question — a new kind of file, an unfamiliar submodule, a pattern that may be generated — review it on general principles, give the finding the confidence it has, and say in the summary, or to a sub-skill caller in `why`, what the conventions left open.

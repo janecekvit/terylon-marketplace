@@ -129,6 +129,7 @@ docs/terylon/
 │                <slug>-design.md      the design (planner)
 ├── plans/       <slug>.md             the implementation plan (planner)
 ├── ledgers/     <slug>-ledger.md      leader loop state
+│                <slug>-review-<N>.yaml  the findings of a review round and the commit it saw
 └── monitoring/  <session>-tokens.md   per-run token spend (measure-token-spend, Gate 3)
 ```
 
@@ -146,7 +147,7 @@ Gate 0 has **two modes**, and both end at the same place: the **approved seed-sp
 
 **Say which mode you took, in one line.** Both directions cost: an unnecessary brainstorm spends a dialogue on work that was already decided, and a skipped one sends `planner` at something nobody has defined. Announcing it lets the user overrule a misread before it spends anything.
 
-**Intake.** `AskUserQuestion`, **one question per message**. Ask **only what is genuinely open** — not what the story or the code already answers. Fold each answer back into the seed-spec. A seed-spec carrying a `brainstormed:` marker was already interrogated; ask only what it left open.
+**Intake.** `AskUserQuestion`. **Put independent questions together in one call**, which takes up to four; a question whose options depend on an earlier answer goes alone, after it. Ask **only what is genuinely open** — not what the story or the code already answers. Fold each answer back into the seed-spec. A seed-spec carrying a `brainstormed:` marker was already interrogated; ask only what it left open.
 
 **Brainstorm.** Load **`brainstorm`** (this plugin's own, by name). It grounds the idea, runs the dialogue, writes a design document, and returns **one or more** approved seed-specs. Then:
 
@@ -187,14 +188,16 @@ By default, ensure an isolated worktree: invoke **`create-workspace "<slug>"`** 
 
 Dispatch **`Agent(terylon-dev:leader)`** with **paths** — seed-spec, ledger, and the `--auto` flag if set. Never send file contents in the prompt.
 
+**Every dispatch also names the branch's open pull request, if it has one**: the one the user gave, or, on a branch that existed before this run and with an adapter enabled, the open one `list-pull-requests` returns for it.
+
 Handle the return:
 
 | Return | What to do |
 |---|---|
 | `CONTINUE <ledger> <boundary>` | **Re-dispatch `leader` immediately. Ask the user nothing.** It has taken a boundary its ledger already covers, so there is no decision here and no artifact to show. Name the new dispatch `leader-<slug>-<boundary>` so the run's spend record attributes to a phase. |
-| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion` (one at a time), write the answers into the seed-spec, re-dispatch `leader`. |
-| `AWAITING_APPROVAL <path> <what>` | **Gate 1** — show the user the artifact's contents and wait for approval or edits. Once approved, re-dispatch `leader` with the approved artifact. This can arrive **mid-build**, not only after the first plan: a review finding that invalidates the design sends `leader` back to `planner`, and a materially changed plan returns here rather than proceeding on a plan the user never saw. Say which finding forced it. |
-| `BUILD_COMPLETE <ledger>` | Continue to step 6. |
+| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion`, grouped as in the intake, write the answers into the seed-spec, re-dispatch `leader`. |
+| `AWAITING_APPROVAL <path> <what>` | **Gate 1** — show the user the artifact's contents and wait for approval or edits. Once approved, re-dispatch `leader` with the approved artifact. This can arrive **mid-build**, not only after the first plan: a review finding that invalidates the design sends `leader` back to `planner`, and a materially changed plan returns here rather than proceeding on a plan the user never saw. Say which finding forced it. **When `<what>` is posting findings to a pull request**, ask which of them to post, write those with the file's `reviewed` line to a file of their own beside it, and dispatch `Agent(terylon-forge:pr-reviewer)` with the PR URL, that file as `findings`, and `post`; on a no, dispatch nothing. Then re-dispatch `leader` with the ledger **and the answer**. |
+| `BUILD_COMPLETE <ledger>` | Tell the user which review lenses the tasks left out and why, from the ledger, in one line, name what it lists under `Left open:`, and name any findings file that was not posted to an open pull request. Continue to step 6. |
 | `BLOCKED <reason>` | Show the reason to the user and ask how to proceed. |
 
 **Gate 1 is the highest-leverage gate** — spec and design failures are the largest and least recoverable class. Do not move past it without genuine approval. `--dry-run` **stops here**.
@@ -205,7 +208,7 @@ Re-dispatching `leader` with `Agent(…)` starts a **new instance with fresh con
 
 So **do not avoid gates to save tokens**, and never let `--auto` suppress a `CONTINUE`: the flag removes the pause for the user, never the ending that keeps the cost down.
 
-**Batch the answers within one return.** Each re-dispatch pays again for re-reading the ledger and the plan. When a return needs several answers — every question in a `NEEDS_CLARIFICATION`, every edit at a gate — collect them all, one question per message, then **fold them into the seed-spec and re-dispatch once.** Across *different* work items the rule is the opposite: host each gate as it arrives and never barrier.
+**Batch the answers within one return.** Each re-dispatch pays again for re-reading the ledger and the plan. When a return needs several answers — every question in a `NEEDS_CLARIFICATION`, every edit at a gate — collect them all, then **fold them into the seed-spec and re-dispatch once.** Across *different* work items the rule is the opposite: host each gate as it arrives and never barrier.
 
 ### 6. Gate 3 — finish
 

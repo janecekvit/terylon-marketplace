@@ -149,6 +149,21 @@ test("a truncated final line is skipped, not fatal", () =>
     assert.strictEqual(result.totals.output, 10);
 });
 
+test("the one-hour part of a cache write is read from the split, once per response and across a carry", () =>
+{
+    const splitUsage = { ...usage(1, 0, 300), cache_creation: { ephemeral_5m_input_tokens: 100, ephemeral_1h_input_tokens: 200 } };
+    const record = JSON.stringify({ type: "assistant", message: { id: "msg_a", model: "claude-opus-5-6", usage: splitUsage } });
+    const firstPass = transcript.sumAssistantUsage(record + "\n" + record, null);
+
+    assert.strictEqual(firstPass.totals.cacheWrite, 300);
+    assert.strictEqual(firstPass.totals.cacheWriteHour, 200);
+    assert.strictEqual(transcript.sumAssistantUsage(record, firstPass.carry).totals.cacheWriteHour, 0);
+
+    const withoutSplit = JSON.stringify({ type: "assistant", message: { id: "msg_b", usage: usage(1, 0, 300) } });
+
+    assert.strictEqual(transcript.sumAssistantUsage(withoutSplit, null).totals.cacheWriteHour, 0);
+});
+
 test("empty text yields zero totals and a null carry", () =>
 {
     const result = transcript.sumAssistantUsage("", null);

@@ -24,18 +24,21 @@ function frontmatterOf(file)
     return lines.slice(1, end);
 }
 
-test("every terylon-dev agent follows the session's model", () =>
+test("every agent of every plugin follows the session's model", () =>
 {
-    const directory = path.join(PLUGIN_ROOT, "agents");
-    const agents = fs.readdirSync(directory).filter((name) => name.endsWith(".md"));
+    const pluginsDirectory = path.dirname(PLUGIN_ROOT);
+    const agents = fs.readdirSync(pluginsDirectory)
+        .map((plugin) => path.join(pluginsDirectory, plugin, "agents"))
+        .filter((directory) => fs.existsSync(directory))
+        .flatMap((directory) => fs.readdirSync(directory).filter((name) => name.endsWith(".md")).map((name) => path.join(directory, name)));
 
-    assert.equal(agents.length, 9, "the nine agents of terylon-dev");
+    assert.equal(agents.length, 12, "nine agents in terylon-dev, one each in terylon-git, terylon-forge and terylon-test");
 
     for (const agent of agents)
     {
-        const models = frontmatterOf(path.join(directory, agent)).filter((line) => line.startsWith("model:"));
+        const models = frontmatterOf(agent).filter((line) => line.startsWith("model:"));
 
-        assert.deepEqual(models, ["model: inherit"], `${agent} pins no model of its own`);
+        assert.deepEqual(models, ["model: inherit"], `${path.basename(agent)} pins no model of its own`);
     }
 });
 

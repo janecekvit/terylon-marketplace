@@ -91,12 +91,12 @@ test("the hook writes one event per subagent, and never blocks", () =>
     assert.strictEqual(events.length, 1);
     assert.strictEqual(events[0].agent, "agent-a");
     assert.strictEqual(events[0].type, "developer");
-    // The meta file's model wins over the transcript's, so the sonnet factor applies.
-    assert.strictEqual(events[0].model, "claude-sonnet-4-5");
+    // The transcript names the model that answered, so it wins over the one the metadata asked for.
+    assert.strictEqual(events[0].model, "claude-opus-5");
     assert.strictEqual(events[0].output, 100);
     assert.strictEqual(events[0].cacheRead, 1000);
     assert.strictEqual(events[0].cacheWrite, 40);
-    assert.strictEqual(events[0].oet, oet.outputEquivalentTokens({ output: 100, cacheRead: 1000, cacheWrite: 40 }, "claude-sonnet-4-5"));
+    assert.strictEqual(events[0].oet, oet.outputEquivalentTokens({ output: 100, cacheRead: 1000, cacheWrite: 40 }, "claude-opus-5"));
     assert.match(events[0].at, /^\d{4}-\d{2}-\d{2}T/);
 });
 

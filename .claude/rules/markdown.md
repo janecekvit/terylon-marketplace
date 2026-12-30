@@ -60,6 +60,7 @@ An agent is not a skill, and its frontmatter is the plugin agent specification's
 ---
 name: <slug>                    # = the file name
 description: Use when <trigger>
+model: inherit                  # every agent; a dispatch names a model only to escalate a stuck one
 tools: [Read, Grep, Glob, Agent]
 disallowedTools: [Edit, Write]  # read-only lenses need this
 skills: [<name>, …]             # skills this agent may load, by name
@@ -198,12 +199,12 @@ develop (skill, main thread — holds the gates)
     ├── planner
     ├── developer ──▶ debugger  (on a failing test)
     ├── security-reviewer  ┐
-    ├── performance-reviewer│ parallel, read-only
+    ├── performance-reviewer│ those the diff touches, parallel
     ├── architecture-reviewer
     ├── edge-case-reviewer ┘
     └── whole-branch review:
-        ├── code-reviewer   (no PR — the usual case)
-        └── pr-reviewer ──▶ code-reviewer  (a PR exists)
+        ├── code-reviewer   (with or without a PR)
+        └── pr-reviewer     (a PR is open: posts those findings, once approved)
 ```
 
 Annotate the edges with what the reader cannot infer from the shape: which branches run in parallel, which are conditional and on what, which direction data flows.

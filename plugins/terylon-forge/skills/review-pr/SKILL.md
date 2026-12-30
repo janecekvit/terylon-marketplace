@@ -4,7 +4,7 @@ description: Use when the user provides a pull request URL from either forge (de
   or github.com/…/pull/N) and asks for a code review, or asks to post review comments / suggestions to it.
   Fetches the diff, runs the code-review engine on it, verifies the findings and posts them as threads on the PR
   after confirmation. Optional flags --auto and --dry-run.
-allowed-tools: Bash(git *) Bash(gh *) Read Grep Glob Write Agent mcp__ado__*
+allowed-tools: Bash(git *) Bash(gh *) Read Grep Glob Write mcp__ado__*
 ---
 
 # Pull Request Code Review
@@ -21,7 +21,7 @@ the surrounding code.
 ```
 
 - `<PR-URL>` — required, in either forge's PR URL — `dev.azure.com/{org}/{project}/_git/{repo}/pullrequest/{id}` or `github.com/{owner}/{repo}/pull/{n}`. Its host is what `resolve-forge` reads first.
-- `--auto` — post any issue scored ≥80 immediately, no confirmation.
+- `--auto` — post every finding that was not refuted immediately, no confirmation.
 - `--dry-run` — never post; only report in chat.
 - Default — summarize in chat, wait for explicit user confirmation ("push", "post"), then post.
 
@@ -84,22 +84,22 @@ findings:
     endLine: <int>
     kind: line | conceptual
     severity: blocker | issue | nit
+    confidence: high | medium | low
     why: <1-3 sentence rationale>
     suggestedReplacement: |   # omit for conceptual
       <exact replacement text>
 ```
 
-### 5. Score confidence (Haiku, 0–100)
+### 5. Check each finding
 
-For each finding returned by `code-review`, dispatch a Haiku agent with this rubric verbatim:
+Open the code each finding names and try to refute it. Do it yourself: the diff is already here, and an agent for each finding would have to read it again.
 
-- **0** — false positive under light scrutiny, or pre-existing issue not introduced by this PR.
-- **25** — possibly real, agent could not verify. Stylistic + not in CLAUDE.md.
-- **50** — verified real but a nitpick or rare in practice.
-- **75** — real, hits in practice, the PR's approach is insufficient. CLAUDE.md violations land here.
-- **100** — definitely real, will happen frequently, evidence directly confirms it.
+| The code shows | Do |
+|---|---|
+| the finding is wrong, or the PR did not introduce it | **drop it** — it is refuted; keep its title and the reason for the summary |
+| anything else | **keep it**, and correct its confidence by `code-review`'s rubric where the check changed it |
 
-Filter to issues scoring ≥80.
+Severity and confidence never drop a finding; they go with it, and the reader weighs them.
 
 ### 6. Re-run eligibility check (defensive)
 
@@ -110,7 +110,7 @@ The PR may have been completed mid-review. Re-fetch metadata via the `fetch-pr-m
 Branch on flags:
 
 - `--dry-run` → chat only, in the format below. Stop.
-- `--auto` → post all filtered issues immediately. Print thread IDs.
+- `--auto` → post all findings that step 5 kept immediately. Print thread IDs.
 - default → print chat summary in the format below. Wait for the user to say "push" / "post" /
   similar. Then post.
 
@@ -138,7 +138,7 @@ Before posting, Read the adapter's `forge-ops` reference and follow its `post-pr
 
 Every comment body:
 
-1. Body explains the *why* in 1–4 sentences. Cite specific file/line/commit-sha.
+1. The first line is `**<severity>**, confidence <confidence>`. Then the body explains the *why* in 1–4 sentences, and below `high` what is not confirmed. Cite specific file/line/commit-sha.
 2. For inline: include a `` ```suggestion `` block with the proposed replacement text.
    The block content REPLACES the lines the anchor covers — make sure indentation
    (tabs vs spaces) matches the file exactly, otherwise the diff preview shows whitespace churn.
@@ -156,13 +156,15 @@ Every comment body:
 ```markdown
 ### PR review — <PR title> (#<id>)
 
-Found <N> issues (confidence ≥80):
+Found <N> issues, most severe first:
 
-1. **<short title>** — <file>:<line>
+1. **<short title>** — <file>:<line> — <severity>, confidence <confidence>
    <2-line why>
    _Posting as: inline suggestion / PR-wide thread_
 
 2. ...
+
+Refuted: <title> (<reason>); ...
 ```
 
 Then: `Reply "push" to post these to the PR, or tell me which to skip.`
