@@ -157,33 +157,90 @@ test("resolveSession honours an explicit session and otherwise picks the newest 
 
 test("OET weights each bucket and scales by the agent's model", () =>
 {
-    const weights = oet.FALLBACK_WEIGHTS;
+    const weights = oet.loadWeights();
+    const usage = { output: 100, cacheWrite: 40, cacheRead: 1000 };
 
-    // 100 output + 0.25 x 40 cache-write + 0.02 x 1000 cache-read = 100 + 10 + 20 = 130.
-    assert.strictEqual(oet.outputEquivalentTokens({ output: 100, cacheWrite: 40, cacheRead: 1000 }, "claude-opus-5", weights), 130);
+    // 100 output + 0.25 x 40 cache-write + 0.01 x 1000 cache-read = 100 + 10 + 10 = 120.
+    assert.strictEqual(oet.outputEquivalentTokens(usage, "claude-opus-5-6", weights), 120);
 
-    // Same usage on sonnet is a fifth of it.
-    assert.strictEqual(oet.outputEquivalentTokens({ output: 100, cacheWrite: 40, cacheRead: 1000 }, "claude-sonnet-4-5", weights), 26);
+    // The same weights at half the output rate.
+    assert.strictEqual(oet.outputEquivalentTokens(usage, "claude-sonnet-5-6", weights), 60);
 
-    // Cache-read alone is not free, and it is not counted at parity either.
-    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 0, cacheRead: 500 }, "claude-opus-5", weights), 10);
+    // A cache read weighs differently per model: 2 x (100 + 10 + 0.005 x 1000).
+    assert.strictEqual(oet.outputEquivalentTokens(usage, "claude-fable-5-2", weights), 230);
+
+    // An older version of the same family has a row of its own: 1.25 x (0.02 x 1000).
+    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 0, cacheRead: 1000 }, "claude-opus-5", weights), 25);
 });
 
-test("an unknown or missing model falls back to the default factor, never to NaN or zero", () =>
+test("an unknown or missing model falls back to the default row, never to NaN or zero", () =>
 {
-    const weights = oet.FALLBACK_WEIGHTS;
-
-    for (const model of [null, undefined, "", "some-future-model", 42])
+    for (const weights of [oet.loadWeights(), oet.FALLBACK_WEIGHTS])
     {
-        const value = oet.outputEquivalentTokens({ output: 100, cacheWrite: 0, cacheRead: 0 }, model, weights);
+        for (const model of [null, undefined, "", "some-future-model", 42])
+        {
+            const value = oet.outputEquivalentTokens({ output: 100, cacheWrite: 0, cacheRead: 0 }, model, weights);
 
-        assert.ok(Number.isFinite(value), "OET must stay finite for model " + String(model));
-        assert.strictEqual(value, 100);
+            assert.ok(Number.isFinite(value), "OET must stay finite for model " + String(model));
+            assert.strictEqual(value, 100);
+        }
     }
+});
 
-    // Dated and suffixed identifiers still resolve to their family.
-    assert.strictEqual(oet.modelFactor("claude-opus-5[1m]", weights), 1.0);
-    assert.strictEqual(oet.modelFactor("claude-haiku-4-5-20251001", weights), 0.05);
+test("a one-hour cache write weighs 0.40 of the output rate, a five-minute one 0.25", () =>
+{
+    const weights = oet.loadWeights();
+
+    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 1000, cacheRead: 0 }, "claude-opus-5-6", weights), 250);
+    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 1000, cacheWriteHour: 1000, cacheRead: 0 }, "claude-opus-5-6", weights), 400);
+    assert.strictEqual(oet.outputEquivalentTokens({ output: 0, cacheWrite: 1000, cacheWriteHour: 200, cacheRead: 0 }, "claude-opus-5-6", weights), 280);
+});
+
+test("the model is the one that answered, and a word that names none is passed over", () =>
+{
+    assert.strictEqual(oet.modelOf("claude-opus-5-5", "inherit"), "claude-opus-5-5");
+    assert.strictEqual(oet.modelOf("claude-opus-5-6", "opus"), "claude-opus-5-6");
+    assert.strictEqual(oet.modelOf("<synthetic>", "sonnet"), "sonnet");
+    assert.strictEqual(oet.modelOf(null, "haiku"), "haiku");
+    assert.strictEqual(oet.modelOf(null, "inherit"), "inherit");
+    assert.strictEqual(oet.modelOf(null, null), null);
+});
+
+test("an identifier takes its version's row, else its family's", () =>
+{
+    const weights = oet.loadWeights();
+    const expected =
+    {
+        "claude-opus-5-6[1m]": "opus-5-6",
+        "claude-opus-5[1m]": "opus-5",
+        "claude-opus-5-20260101": "opus-5",
+        "claude-opus-4-20250514": "opus-4",
+        "claude-haiku-4-5-20251001": "haiku-4-5",
+        "opus": "opus",
+        "claude-opus-4-99": "opus",
+        "claude-sonnet-9": "sonnet",
+    };
+
+    for (const [identifier, row] of Object.entries(expected))
+    {
+        assert.strictEqual(oet.modelWeights(identifier, weights), weights.model[row], identifier);
+    }
+});
+
+test("the shipped table is complete: every row has both weights, every family has one, and the source is named", () =>
+{
+    const weights = oet.loadWeights();
+
+    assert.match(weights.readOn, /^\d{4}-\d{2}-\d{2}$/);
+    assert.match(weights.source, /^https:\/\/platform\.claude\.com\//);
+    assert.deepStrictEqual(oet.FALLBACK_WEIGHTS.bucket, weights.bucket);
+    assert.deepStrictEqual(oet.FALLBACK_WEIGHTS.model.default, weights.model.default);
+
+    for (const [key, row] of Object.entries(weights.model))
+    {
+        assert.ok(row.factor > 0 && row.cacheRead > 0, key);
+        assert.ok(key === "default" || weights.model[key.split("-")[0]] !== undefined, key + " has a family row");
+    }
 });
 
 test("an unreadable weights file degrades to the documented defaults, not to zero weights", () =>

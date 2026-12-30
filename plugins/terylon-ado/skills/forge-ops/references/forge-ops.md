@@ -6,14 +6,14 @@ Single source of truth for all Azure DevOps (ADO) MCP mechanics used across the 
 
 ## 1. Overview & scope
 
-`forge-ops` owns **all mechanical ADO operations**: URL/ID parsing, `repositoryId` resolution, PR and work-item metadata fetches, local diff construction, thread/comment listing and posting, batch work-item lookup, parent rollup, and the ADO posting conventions (field encodings, `threadContext` anchoring, markdown rendering).
+`forge-ops` owns **all mechanical ADO operations**: URL/ID parsing, `repositoryId` resolution, PR and work-item metadata fetches, local diff construction, thread/comment listing and posting, and the ADO posting conventions (field encodings, `threadContext` anchoring, markdown rendering).
 
 It does **NOT** own any judgment or generation. The following always stay in the calling skill:
 
-- **Footer / version resolution** — the caller stamps its own footer from its own `plugin.json` (see §16).
-- **Eligibility *decisions*** — `forge-ops` returns raw flags; the caller decides draft policy, ownership gating, and the prior-run BLOCK / ASK / PROCEED branch (see §14).
+- **Footer / version resolution** — the caller stamps its own footer from its own `plugin.json` (see §14).
+- **Eligibility *decisions*** — `forge-ops` returns raw flags; the caller decides draft policy, ownership gating, and the prior-run BLOCK / ASK / PROCEED branch (see §12).
 - **Thread classification** — mechanical vs inline-text vs conceptual is caller-owned.
-- **Review diff dot-choice** — the `code-review` engine (in `terylon-git`, loaded by name) builds its own `A...B` diff, not here (see §13).
+- **Review diff dot-choice** — the `code-review` engine (in `terylon-git`, loaded by name) builds its own `A...B` diff, not here (see §11).
 - **All generation / judgment** — confidence scoring, description authoring, user-story and feature drafting.
 
 This file is the single source of truth; when a recipe changes, it changes here and nowhere else.
@@ -109,12 +109,6 @@ One subsection per operation: its IN/OUT contract, the tool(s) it uses, and whic
 - **Tools:** none. **Consumers:** create-user-story, create-feature.
 - **Recipe:** §9. Bare number → use directly; `org` / `project` come from the resolution order in *Resolving org / project without a URL* (§9) — `ADO_ORGANIZATION` for the org, `ADO_PROJECT` or the git remote for the project.
 
-### `parse-vstfs`
-
-- **In:** `vstfs://` artifact-link URL. **Out:** `projectGuid`, `repoGuid`, `prId`.
-- **Tools:** none. **Consumers:** *(none today — exposed for completeness)*.
-- **Recipe:** §10 (bash + PowerShell). Only `rel=ArtifactLink` / `attributes.name='Pull Request'` relations carry it.
-
 ### `resolve-repo-id`
 
 - **In:** `repoName` (or GUID) + `project`. **Out:** `repositoryId` (`id` GUID).
@@ -148,13 +142,13 @@ One subsection per operation: its IN/OUT contract, the tool(s) it uses, and whic
 **The two branch keys are stripped here, once.** The other body reports the same two keys with nothing to strip.
 
 - **Tools:** `repo_pull_request(action="get")`. **Consumers:** review-pr, address-pr-comments, write-pr-description, pr-reviewer.
-- **Decisions stay skill-side** (§14). Two-phase: phase-1 before read, phase-2 re-check before write.
+- **Decisions stay skill-side** (§12). Two-phase: phase-1 before read, phase-2 re-check before write.
 
 ### `detect-prior-run`
 
 - **In:** PR threads or WI comments. **Out:** boolean (prior Claude post present).
 - **Tools:** `repo_pull_request_thread(action="list")` (PR) / `wit_work_item(action="get")` (WI). **Consumers:** review-pr, address-pr-comments, create-user-story, pr-reviewer.
-- **Sentinel:** version-less `Generated with [Claude Code]` (§15).
+- **Sentinel:** version-less `Generated with [Claude Code]` (§13).
 
 ### `list-threads`
 
@@ -231,20 +225,8 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** `WI_ID`, `project`, `expand`. **Out:** the work-item keys above, plus the raw fields + relations they were read from.
 - **Tools:** `wit_work_item(action="get")` with `expand="relations"`, then one `get` per child for `children`. **Consumers:** create-user-story, create-feature.
-- Use `expand="relations"`; HTML fields pass as-is (§11), and `description` / `acceptanceCriteria` are reported with the encoding `multilineFieldsFormat` names, because an inherited HTML field is not markdown and must not be parsed as such.
+- Use `expand="relations"`; HTML fields pass as-is (§10), and `description` / `acceptanceCriteria` are reported with the encoding `multilineFieldsFormat` names, because an inherited HTML field is not markdown and must not be parsed as such.
 - **Gotcha — `multilineFieldsFormat` is empty under a `fields` filter.** The response reports which multiline fields are markdown in a `multilineFieldsFormat` object, and **that object comes back `{}` whenever the call passes an explicit `fields` list**, even for fields it asked for. It is populated under `expand`. Measured on a work item whose description and acceptance criteria are both markdown: the filtered fetch reported `{}` and the `expand` fetch reported both as `markdown`. **A check that confirms the format must use `expand`** — the filtered form fails it every time, and fails it in the direction that looks like a real defect.
-
-### `fetch-work-items-batch`
-
-- **In:** `ids[]`, `project`, explicit `fields[]`. **Out:** `[{ id, rev, fields, url }, ...]`.
-- **Tools:** `wit_work_item(action="get_batch")`. **Consumers:** *(none today — exposed for completeness)*.
-- Explicit `fields` selector; one unknown id nulls the whole batch (§3); ~200/call (§12).
-
-### `parent-rollup`
-
-- **In:** WIs from a batch (with `System.Parent`). **Out:** `parentId → (type, title)` lookup.
-- **Tools:** `wit_work_item(action="get_batch")`. **Consumers:** *(none today — exposed for completeness)*.
-- `System.Parent` is top-level; two-pass; one level only (§12).
 
 ### `item-comments-read`
 
@@ -263,7 +245,7 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** PR refs + `lastMergeSourceCommit`. **Out:** local `git diff` text.
 - **Tools:** none (git). **Consumers:** review-pr, write-pr-description, pr-reviewer.
-- **TWO flag profiles — see §13.** Never `git diff HEAD`.
+- **TWO flag profiles — see §11.** Never `git diff HEAD`.
 
 ### `create-work-item`
 
@@ -316,7 +298,7 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
   When updating, write placeholders in a form that is not tag-shaped — `feat/` plus a description in prose, `{slug}`, or `feat/SLUG`. Reserve `<…>` for content you create in one call and never patch.
 
 - **Acceptance criteria belong in `Microsoft.VSTS.Common.AcceptanceCriteria`.** It is the field named for them and the one a reader looks at. Set its `format` to `"Markdown"` as well — it defaults to HTML independently of `System.Description`, so a story can easily end up with a Markdown description and an HTML criteria field whose checkboxes are dead. Do not duplicate the list into the description: two copies drift, and nothing marks which is current.
-- **Gotcha (blast radius):** title edits are higher blast-radius than description edits — the caller confirms a title change separately. The confirm-before-write decision and any footer stay caller-side (this engine never stamps a footer, §16).
+- **Gotcha (blast radius):** title edits are higher blast-radius than description edits — the caller confirms a title change separately. The confirm-before-write decision and any footer stay caller-side (this engine never stamps a footer, §14).
 
 ### `attach-work-item-file`
 
@@ -332,7 +314,7 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** `repositoryId`, `sourceRefName`, `targetRefName`, `title` (required); `project` (required when `repositoryId` is a name), `description?` (≤4000), `isDraft?`, `labels?`, `workItems?`. **Out:** new PR (`pullRequestId`).
 - **Tool:** `repo_pull_request_write(action="create")`. **Consumers:** create-pr, develop (terylon-dev).
-- **Recipe:** pass **full ref names** (`refs/heads/<branch>`) for `sourceRefName` / `targetRefName` — do NOT strip `refs/heads/` here (that stripping is only for diff building, §13). Resolve `repositoryId` once via `resolve-repo-id` (§5); pass `project` when `repositoryId` is a name. `description` is capped at 4000 chars — keep the generated PR body within the limit.
+- **Recipe:** pass **full ref names** (`refs/heads/<branch>`) for `sourceRefName` / `targetRefName` — do NOT strip `refs/heads/` here (that stripping is only for diff building, §11). Resolve `repositoryId` once via `resolve-repo-id` (§5); pass `project` when `repositoryId` is a name. `description` is capped at 4000 chars — keep the generated PR body within the limit.
 - **Associate work items:** `workItems` (space-separated WI IDs, e.g. `"101055 98792"`) links work items at creation — an alternative to a separate `link-work-item-to-pull-request` call. Draft/eligibility decisions and footer stay caller-side.
 
 ### `check-preconditions`
@@ -396,7 +378,7 @@ repo_repository(action="get")(repositoryNameOrId=<repoName>, project=<project>)
 → returns { id: "<uuid>", name: "...", ... }
 ```
 
-`repo_repository(action="get")` accepts a name **or** a GUID, so it also resolves a `repoGuid` from a parsed `vstfs://` link (§10) to a repo name for `git fetch`. In a multi-repo run, cache one `repositoryId` per repo.
+`repo_repository(action="get")` accepts a name **or** a GUID. In a multi-repo run, cache one `repositoryId` per repo.
 
 ---
 
@@ -471,12 +453,6 @@ It **cannot set the parent relation** — link it afterwards with `wit_work_item
 ### Update a work item
 
 `wit_work_item_write(action="update")` with `id` and **`updates` as JSON-Patch operations** — `[{op, path, value}]`, where `path` is `/fields/<ReferenceName>`.
-
-### Batch work-item lookup
-
-`wit_work_item(action="get_batch")` with `ids[]` and an explicit `fields[]` selector. Without the selector the response carries every field of every item, which is large enough to matter.
-
-**One unknown id nulls the whole batch** — see §3. Untrusted ids go one call at a time.
 
 ---
 
@@ -620,47 +596,7 @@ $PROJECT = if ($env:ADO_PROJECT)      { $env:ADO_PROJECT }      else { $PROJECT 
 
 ---
 
-## 10. `vstfs://` parsing
-
-PR links inside a work item's `relations` use this format:
-
-```
-vstfs:///Git/PullRequestId/<projectGuid>%2F<repoGuid>%2F<prId>
-```
-
-The separators are URL-encoded `%2F` (= `/`). **URL-decode `%2F` → `/` first, then split** on `/` into `projectGuid`, `repoGuid`, `prId`.
-
-**Which relations carry it:** only relations where `rel == "ArtifactLink"` **and** `attributes.name == "Pull Request"`. Ignore all other relations.
-
-In bash:
-
-```bash
-vstfs_url="vstfs:///Git/PullRequestId/abc123%2Fdef456%2F12345"
-
-encoded="${vstfs_url##*PullRequestId/}"
-decoded="${encoded//%2F//}"
-IFS='/' read -r projectGuid repoGuid prId <<< "$decoded"
-
-echo "projectGuid=$projectGuid  repoGuid=$repoGuid  prId=$prId"
-```
-
-In PowerShell:
-
-```powershell
-$vstfs_url = "vstfs:///Git/PullRequestId/abc123%2Fdef456%2F12345"
-
-$encoded = $vstfs_url -replace '.*PullRequestId/', ''
-$decoded = $encoded -replace '%2F', '/'
-$projectGuid, $repoGuid, $prId = $decoded -split '/'
-
-Write-Output "projectGuid=$projectGuid  repoGuid=$repoGuid  prId=$prId"
-```
-
-Then resolve `repoGuid` to a repo name with `resolve-repo-id` (§5) for `git fetch`.
-
----
-
-## 11. Work item structure
+## 10. Work item structure
 
 `wit_work_item(action="get")` with `expand="relations"` returns:
 
@@ -692,30 +628,7 @@ Then resolve `repoGuid` to a repo name with `resolve-repo-id` (§5) for `git fet
 
 ---
 
-## 12. Batch WI lookup & parent rollup
-
-### Batch lookup
-
-When you already have a known list of work-item IDs, prefer a single batch call (`wit_work_item(action="get_batch")`, §7) over per-WI fetches.
-
-- **Always pass an explicit `fields` selector.** The default field set is large — the response can be ~10× bigger than you need.
-- **One unknown id nulls the whole batch** (§3). Batch only ids you know exist; look any other up one at a time, and surface `(WI not found)` for a missing one.
-- **Chunking:** batch ~200 IDs per call; split larger lists.
-
-### Parent rollup (two-pass, one level)
-
-To roll up one level (Task → User Story, Bug → User Story):
-
-1. Run a batch fetch including `System.Parent` in `fields`.
-2. Collect every non-null `fields["System.Parent"]` value from the response.
-3. Issue **one** additional batch call for those parent IDs, with the same field selector.
-4. Join in memory by `System.Id` to build `parentId → (type, title)`.
-
-**Do not recurse beyond one level** unless a skill explicitly needs it — each level is another round-trip and the parent chain is usually shallow (Task → Story is common; Story → Feature rarer; Feature → Epic rarest). A parent's parent is not displayed by default.
-
----
-
-## 13. Diff recipes — TWO profiles
+## 11. Diff recipes — TWO profiles
 
 Build the diff **locally with `git`** — the MCP server exposes metadata, not raw diffs. The two consuming skills differ in **load-bearing** flags *and* merge-base arguments; do not collapse them. All are two-dot (author view). **Never use `git diff HEAD`** — it picks up unrelated local commits. If PRs span multiple repos, `git fetch` each repo's local clone separately. Always strip `refs/heads/` from `sourceRefName` / `targetRefName`.
 
@@ -747,7 +660,7 @@ The `--no-prefix --unified=100000 --minimal` flags are load-bearing (full-file c
 
 ---
 
-## 14. Eligibility — two-phase
+## 12. Eligibility — two-phase
 
 `eligibility-check` returns the **normalised verdict** — `isOpen`, `isDraft`, `author`, `isMergeable`, `autoMergeAlreadySet`, `sourceBranch`, `targetBranch` — plus the raw flags it derived them from. **A caller reads the normalised keys and never the raw ones.** The **decisions** stay caller-side.
 
@@ -760,7 +673,7 @@ The `--no-prefix --unified=100000 --minimal` flags are load-bearing (full-file c
 
 ---
 
-## 15. Prior-run detection
+## 13. Prior-run detection
 
 Detect a prior skill run by searching for the **version-less sentinel substring** `Generated with [Claude Code]` (it survives the `@<version>` suffix, so match the substring, not the full footer).
 
@@ -768,11 +681,11 @@ Detect a prior skill run by searching for the **version-less sentinel substring*
 - **WI path:** fetch the parent work item with `expand="relations"`, then read its child work items and search each `fields["System.Description"]` (this is the duplicate guard `create-user-story` runs before creating a story).
 - **WI comments:** search each comment `item-comments-read` returns — how `update-work-item-checklist` finds the comment an earlier run left.
 
-If a prior post is found, the caller decides what to do (ask before re-running, overwrite under `--auto`, etc. — §14).
+If a prior post is found, the caller decides what to do (ask before re-running, overwrite under `--auto`, etc. — §12).
 
 ---
 
-## 16. Footer / version contract
+## 14. Footer / version contract
 
 **`forge-ops` does NOT resolve a version or stamp a footer.** The calling skill assembles the footer from its **own** `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (which resolves to the *caller's* plugin root) plus its own skill `name`, and passes the finished content into the write op (`post-pr-thread`, `update-pr-description`, `item-comment-post`).
 
@@ -783,11 +696,11 @@ The footer is, as a **placeholder template only**:
 *🤖 Generated with [Claude Code](https://claude.ai/code) — <skill-name>@<plugin-version> · <model> / <effort>*
 ```
 
-`<skill-name>` = the calling skill's slug; `<plugin-version>` = the `version` from the caller's own `plugin.json`; the last segment is left out when `CLAUDE_EFFORT` is unset. **Never substitute a concrete example here** — an LLM caller could copy a hard-coded version verbatim and stamp the wrong identity. The version-less substring `Generated with [Claude Code]` also serves as the prior-run sentinel (§15).
+`<skill-name>` = the calling skill's slug; `<plugin-version>` = the `version` from the caller's own `plugin.json`; the last segment is left out when `CLAUDE_EFFORT` is unset. **Never substitute a concrete example here** — an LLM caller could copy a hard-coded version verbatim and stamp the wrong identity. The version-less substring `Generated with [Claude Code]` also serves as the prior-run sentinel (§13).
 
 ---
 
-## 17. ADO markdown rendering
+## 15. ADO markdown rendering
 
 Applies to every write (PR threads, PR descriptions, WI comments):
 

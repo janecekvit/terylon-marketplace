@@ -136,7 +136,7 @@ function readJsonFile(filePath, fallback)
 function sumNewUsage(transcriptPath, startOffset, carryIn)
 {
     const carried = carryIn === undefined ? null : carryIn;
-    const totals = { output: 0, cacheRead: 0, cacheWrite: 0, assistantRecords: 0, model: null };
+    const totals = { output: 0, cacheRead: 0, cacheWrite: 0, cacheWriteHour: 0, assistantRecords: 0, model: null };
 
     let size;
 
@@ -257,7 +257,7 @@ function collectEvents(subagentsDirectory, state, weights, timestamp)
         if (!scanned.changed) { continue; }
 
         const meta = readAgentMeta(path.join(subagentsDirectory, identifier + META_SUFFIX));
-        const model = meta.model || scanned.totals.model;
+        const model = oet.modelOf(scanned.totals.model, meta.model);
 
         events.push(
         {
@@ -268,6 +268,7 @@ function collectEvents(subagentsDirectory, state, weights, timestamp)
             output: scanned.totals.output,
             cacheRead: scanned.totals.cacheRead,
             cacheWrite: scanned.totals.cacheWrite,
+            cacheWriteHour: scanned.totals.cacheWriteHour,
             oet: oet.outputEquivalentTokens(scanned.totals, model, weights),
         });
     }

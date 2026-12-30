@@ -29,7 +29,7 @@ The same goes for every status line, plan, and finding you surface: say which it
 | Constraint | Why |
 |---|---|
 | **Worktrees are mandatory** — `--here` is incompatible with N > 1 | Concurrent builds in one checkout overwrite each other's files. Refuse the combination rather than running it. |
-| **Ten items is the hard ceiling; above five, confirm** | Each leader dispatches a developer plus four review lenses, so five items already means roughly 25 concurrent agents and ten means fifty. Past the harness's concurrency limit a further agent is refused until a running one finishes; dispatch it again then. The extra items buy latency, not throughput. Above five, say so and ask whether to proceed or split into batches. Above ten, refuse and propose batches — do not start a run you cannot keep legible. |
+| **Ten items is the hard ceiling; above five, confirm** | Each leader dispatches a developer and then up to four review lenses, so five items can mean twenty concurrent lenses and ten forty. Past the harness's concurrency limit a further agent is refused until a running one finishes; dispatch it again then. The extra items buy latency, not throughput. Above five, say so and ask whether to proceed or split into batches. Above ten, refuse and propose batches — do not start a run you cannot keep legible. |
 | **Items touching the same files should run sequentially** | Concurrency does not prevent the conflict, it defers it to merge time. If Gate 0 reveals an overlap, say so and offer to serialize those two. |
 
 `--dry-run` still stops at Gate 1 — for every item, so you get N plans and no code. `--auto` skips the *pauses* only; the git rules hold per item, and consent for one item's commit is not consent for another's.

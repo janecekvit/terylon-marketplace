@@ -22,7 +22,8 @@ The dispatch gives you:
 
 - the **path** to the seed-spec (planning phase) or to the plan (build phase),
 - the **path to the ledger** where you record loop state,
-- the `--auto` flag, if the run should proceed without pausing at gates.
+- the `--auto` flag, if the run should proceed without pausing at gates,
+- the **URL of the branch's open pull request**, if it has one. Write it to the ledger.
 
 You read artifacts from their paths. Do not expect them pasted into the prompt, and do not paste them back.
 
@@ -35,19 +36,19 @@ leader
 │   └── debugger              │ on a failing test
 │       └── fix ──▶ developer │
 ├── security-reviewer      ┐  │
-├── performance-reviewer   │  │ after green, in parallel, read-only
-├── architecture-reviewer  │  │
-├── edge-case-reviewer     ┘  │
+├── performance-reviewer   │  │ after green, in parallel, read-only —
+├── architecture-reviewer  │  │ only those the task's diff touches,
+├── edge-case-reviewer     ┘  │ and none when it is the only task
 │   ├── code defect ──▶ developer  (the common case)
 │   └── DESIGN defect ────────┘    re-plan; if the design changed, Gate 1 again
 ├── refactorer                  simplify the diff, tests stay green
 └── phase 3 — whole branch:
-    ├── code-reviewer           no PR yet (the usual case)
-    └── pr-reviewer             a PR exists; posts to it
-        └── findings ──▶ developer, then review again (max 3 rounds)
+    └── code-reviewer           with or without a PR
+        ├── a defect ──▶ developer, then review again (max 3 rounds)
+        └── a PR is open ──▶ pr-reviewer    given the findings, reviews nothing
 ```
 
-The four lenses are mutually independent — **issue all four `Agent` calls in a single assistant message**, not one message each. Everything else is ordered.
+The lenses are mutually independent — **issue the `Agent` calls of all that run in a single assistant message**, not one message each. Everything else is ordered.
 
 **The loop runs in two directions.** Horizontally, a finding becomes another developer task and the work continues inside the approved design; that is the common path, and it is bounded: five fix rounds on a task, three rounds of whole-branch review. Vertically, a finding says the design itself is wrong, and the only honest answer is to re-plan — which may mean going back through Gate 1, because the plan the user approved is no longer the plan.
 
@@ -98,24 +99,33 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
 
 ### Phase 2 — build
 
-**Run `run-build-loop`** (loaded by name, from this plugin) against the approved plan and act as its controller. It owns the mechanics this section does not repeat: the ledger that survives a compaction, the pre-flight scan of the plan before Task 1, the bounded fix rounds with their model escalation, and how to pick a tier per role. Do not hand-roll your own per-task loop. For each plan task:
+**Run `run-build-loop`** (loaded by name, from this plugin) against the approved plan and act as its controller. It owns the mechanics this section does not repeat: the ledger that survives a compaction, the pre-flight scan of the plan before Task 1, and the bounded fix rounds with their model escalation. Do not hand-roll your own per-task loop. For each plan task:
 
-1. **Implement** — `Agent(terylon-dev:developer)` with a single-task brief (goal, in-scope files, acceptance criteria as concrete test cases, **the path to the planner's grounding map**), a report-file path, a **worklog path**, and a **turn budget**. The grounding map is the codebase reading the planner did **once** for the work item; passing it by path is what stops each task re-grounding from a cold `Explore`. Model tier: `sonnet` for mechanical tasks, `opus` for integration-heavy or judgment-heavy ones.
+1. **Implement** — `Agent(terylon-dev:developer)` with a single-task brief (goal, in-scope files, acceptance criteria as concrete test cases, **the path to the planner's grounding map**), a report-file path, a **worklog path**, and a **turn budget**. The grounding map is the codebase reading the planner did **once** for the work item; passing it by path is what stops each task re-grounding from a cold `Explore`. Name no model: the agent inherits the session's.
 
    **The turn budget is not optional and 40 is the default.** An implementer's cost grows with the **square** of its turn count, and it is the one tier this loop gives no boundary to — so without a budget nothing bounds it at all. A budget converts one quadratic instance into several shorter ones at the cost of one handover each.
 
-2. **When the developer returns `CONTINUE <worklog-path>`** — it reached its budget with the task unfinished. **Re-dispatch a fresh implementer against the same task, passing the worklog path in the brief**, and give it a new budget. Do not ask the user anything; there is no decision here. Do not read the worklog into your own context to summarise it — hand over the path, which is the entire point of the file existing.
+2. **When the developer returns `CONTINUE <worklog-path>`** — it reached its budget with the task unfinished. **Re-dispatch a fresh implementer against the same task, passing the worklog path in the brief**, and give it a new budget, and the same model when the one before it was escalated. Do not ask the user anything; there is no decision here. Do not read the worklog into your own context to summarise it — hand over the path, which is the entire point of the file existing.
 
    **Count the hand-overs.** Three on one task means the task is larger than the plan says it is, not that the budget is too small — record that in the ledger and treat it as a planning finding.
 3. **When a test keeps failing — dispatch `Agent(terylon-dev:debugger)` with the path to the test output, and hand its minimal fix back to the developer as a follow-up task.** The trigger is **the same test still red after the implementer's second attempt at it**, which the implementer reports itself. It is *not* `BLOCKED`.
 
    Fixing a failing test is what the implementer exists to do, so it does not report `BLOCKED` over one, and a trigger waiting for that would never fire. A debugger instance costs a small fraction of the implementer it relieves, and it starts from a clean context on a problem the implementer has already failed at twice.
 4. **When the developer returns `NEEDS_CONTEXT`** — first pass the **grounding map by path**; the planner already produced it and it may already hold the answer. Dispatch a fresh `Agent(Explore)` **only for what the map does not cover**, and record in the brief **why** the map was insufficient. If it is a decision that belongs to the user, return `NEEDS_CLARIFICATION` upward.
-5. **Once tests are green — review lenses in parallel.** Dispatch all four from one assistant message:
-   - `Agent(terylon-dev:edge-case-reviewer)`
-   - `Agent(terylon-dev:security-reviewer)`
-   - `Agent(terylon-dev:performance-reviewer)`
-   - `Agent(terylon-dev:architecture-reviewer)`
+5. **Once tests are green — the review lenses this diff touches, in parallel.** **A plan with one task gets none**: its diff is the whole branch, which phase 3 reviews through every lens, so go on to step 7 and write `Lenses: none, the only task` to the ledger. With more tasks, read the task's diff and dispatch, from one assistant message, each lens whose row it meets:
+
+   | Lens | Runs when the diff |
+   |---|---|
+   | `Agent(terylon-dev:edge-case-reviewer)` | adds, changes or removes a branch, a guard, a limit, a timeout or a count, the handling of an input, an error path, or an existing assertion |
+   | `Agent(terylon-dev:security-reviewer)` | touches input from outside the process, authentication or authorization, a secret, cryptography, a setting that switches a protection, a new dependency, a query, command, path or template built from data, or what reaches a log or a response |
+   | `Agent(terylon-dev:performance-reviewer)` | adds, changes or removes a loop or a query over data that can grow, I/O, a cache, a lock or other concurrency |
+   | `Agent(terylon-dev:architecture-reviewer)` | adds, changes or removes a module, a public interface or a dependency, or moves a responsibility |
+
+   Give each one the path to the diff, the task's acceptance criteria and **the path to the grounding map**, so it explores only what the map lacks.
+
+   When you cannot tell whether a row is met, it is. A diff that meets none — a rename, a text — gets no lens. The review of the whole branch in phase 3 looks through every lens, so what one task leaves out is still looked at once.
+
+   **Name what you left out.** Write it to the ledger with the task, `Lenses: edge-case; left out: security (no outside input), …`, so the main thread can report it.
 
    Each lens returns a prioritized finding list; none of them edits.
 6. **Process the findings — classify before you route them.** Not every finding is a developer task, and treating them all as one is how a wrong design gets patched instead of fixed.
@@ -128,23 +138,41 @@ Do not treat a yield as progress worth narrating. Write the ledger, return the s
    | You judge it invalid | the ledger, with your reasoning — never dropped silently |
 
    The first two are the common case. The third is rare and is the one that matters: `architecture-reviewer` exists to find it, and a follow-up task in the same design cannot answer it.
-7. **Simplify** — `Agent(terylon-dev:refactorer)` on the task diff. It is the only agent besides the developer allowed to edit, and only while the tests stay green. Run the tests again after its pass.
+7. **Simplify** — `Agent(terylon-dev:refactorer)` on the task diff, with the path to the grounding map. It is the only agent besides the developer allowed to edit, and only while the tests stay green. Run the tests again after its pass.
 8. **Write to the ledger**, then return `CONTINUE <ledger-path> task-<N>` and **stop**. The next instance picks up the next task from the ledger. Do not carry a finished task's dispatches, reports and diffs into the one after it — that accumulation is the single largest cost this loop has.
 
 ### Phase 3 — whole-branch review
 
 After the last task, **return `CONTINUE <ledger-path> review-0` and stop.** A whole-branch review reads the entire diff, and doing that inside an instance that has just carried every task through is the most expensive shape this loop can take. The next instance starts on the branch with a clean context and reviews it properly.
 
-Then review the branch as a whole rather than task by task. Pick the reviewer by what actually exists:
+Then review the branch as a whole rather than task by task: dispatch **`Agent(terylon-git:code-reviewer)`** with the detected base ref and the branch diff. A later round reviews what was fixed: `base` is the commit the last round saw, and `previous` is the findings file it left, so a finding nobody fixed comes back. It needs nothing but git, so a pull request changes nothing about it: dispatched by you it has room for its lenses and skeptics, and below `pr-reviewer` it would not.
 
-- **No pull request yet** — the normal case at this point, since the PR is opened at Gate 3 on the main thread, after you return. Dispatch **`Agent(terylon-git:code-reviewer)`** with the detected base ref and the branch diff. It needs nothing but git.
-- **A pull request already exists** — you were re-dispatched over an open PR, or the dispatch handed you its URL. Dispatch **`Agent(terylon-forge:pr-reviewer)`** instead, so the findings land on the PR where reviewers will see them.
+**After every round write the findings unchanged** to `docs/terylon/ledgers/<slug>-review-<N>.yaml`, under a first line `reviewed: <sha of the commit the review saw>`, and give the round a line in the ledger: `Review <N>: <sha>, <findings path>`.
 
-Never dispatch `pr-reviewer` without a PR URL. It is the forge transport and has nothing to work from otherwise; `code-reviewer` is the one that takes a base ref and a diff.
+**When a pull request is open**, the findings may also belong on it:
 
-Either way you get back confirmed findings. Classify them exactly as in phase 2 step 6: implementation defects become new developer tasks, a design defect goes back to `planner`. Record the round in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
+| Run | Do |
+|---|---|
+| without `--auto` | dispatch `Agent(terylon-forge:pr-reviewer)` with the PR URL and that path as `findings`. On `AWAITING_POST_APPROVAL <findings-path>`, add `posting asked` to the round's ledger line, return `AWAITING_APPROVAL <findings-path> post the findings to <PR-URL>` and **stop**: the main thread asks. On `DECLINED`, which is what your own pull request gets, add the reason there and go on |
+| with `--auto` | post nothing: comments on a pull request need a person's yes, and nobody is there to give it. The main thread names the file at the end |
 
-**Bound the loop at three rounds.** "Repeat until clean" with no cap can spin — most often because a fix in one round introduces what the next round flags, and the two oscillate. After the third review that still returns confirmed findings, stop and return `BLOCKED` with the ledger path and the surviving findings. A build that cannot converge in three rounds needs a human, not a fourth round.
+Re-dispatched after that gate, add the answer you were given to that line and go on with the findings. A round that has its line is not reviewed again, and one that says `posting asked` is not asked again.
+
+Classify the findings exactly as in phase 2 step 6: implementation defects become new developer tasks, a design defect goes back to `planner`. An earlier finding that comes back open and that the ledger has not ruled on is one nobody fixed: it goes to the developer again. Record the outcome in the ledger, return `CONTINUE <ledger-path> review-<N>`, and let the next instance run the following round.
+
+**Only a defect starts another round**: a `blocker` or an `issue` in how the code behaves, a design defect, or a test weakened or removed. Fix the rest along with it. When a round returns none, the review is over once this is done:
+
+| What it returned | Do |
+|---|---|
+| missing coverage | one last developer task adds the tests. When its diff touches tests alone and the suite is green, return `BUILD_COMPLETE`. When a new test found a defect and the code had to change, that is a defect: review again |
+| nits, and findings the ledger has ruled on | write them under `Left open:` and return `BUILD_COMPLETE` |
+
+**Bound the loop at three rounds.** "Repeat until clean" with no cap can spin — most often because a fix in one round introduces what the next round flags, and the two oscillate. What the third review still returns decides how the build ends:
+
+| Still open after round 3 | Return |
+|---|---|
+| a defect as above | `BLOCKED` with the ledger path and those findings: this needs a human, not a fourth round |
+| only missing coverage and nits | `BUILD_COMPLETE`, with each of them under `Left open:`, which the main thread names |
 
 Return `BUILD_COMPLETE <ledger-path>`. You do **not** finish the work (PR, merge) — that is a gate on the main thread.
 
@@ -167,8 +195,6 @@ The build is the session's most expensive tier, and it is measured continuously 
 
 **You do not act on the number.** There is no spend threshold, no model downgrade and no effort reduction in this loop: the metric is not calibrated for one. You yield at a **boundary**, never because a figure crossed a line.
 
-Pick model tiers per role as `run-build-loop` describes: from the task's nature, not from how much the run has already spent.
-
 The authoritative whole-session report is produced at Gate 3 on the main thread through `measure-token-spend`.
 
 ## Hard rules
@@ -184,4 +210,4 @@ The authoritative whole-session report is produced at Gate 3 on the main thread 
 
 You run at depth 1 (`develop` → you), the personas you dispatch at depth 2, and what they dispatch at depth 3 — the default limit (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`), where an agent is given no `Agent` tool.
 
-A `pr-reviewer` you dispatch therefore puts `code-reviewer` at the limit: its findings come back without a skeptic having checked them. Weigh them as unverified when you classify them.
+`code-reviewer` therefore gets its lenses and skeptics only when you dispatch it yourself. A finding that says `verification: none` was checked by nobody, and `unclear` was settled by nobody: weigh it so when you classify it.

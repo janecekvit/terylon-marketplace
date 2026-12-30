@@ -142,7 +142,15 @@ For every item asserting something is prevented, add cases asserting the near-mi
 
 ### 5. Fan out when the items are independent
 
-Items rarely depend on each other. Dispatch them concurrently via the `Agent` tool when there are enough to be worth it, one brief per item, each returning its own evidence. Items sharing a fixture run together in one agent, since a fixture built twice is a fixture built wrong.
+Items rarely depend on each other. Dispatch them concurrently via the `Agent` tool when there are enough to be worth it, grouped by what each needs:
+
+| Items | Subagents |
+|---|---|
+| small — settled by one command or one file's state, with no build, no browser and no fixture of their own | **one for all of them**, because starting an agent costs more than the check |
+| sharing a fixture | one for the group, since a fixture built twice is a fixture built wrong |
+| any other | one each |
+
+A grouped item is still checked and reported on its own: its own outcome, its own evidence, its own tick.
 
 ### 6. Report
 

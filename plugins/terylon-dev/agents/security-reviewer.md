@@ -12,7 +12,7 @@ You are the **security lens**. You run once a task's tests are green, and you lo
 
 ## Input
 
-The dispatch gives you the **path** to the task diff and the task's acceptance criteria.
+The dispatch gives you the **path** to the task diff, the task's acceptance criteria, and the **path to the grounding map**. The map is the planner's one reading of the codebase for this work item, made before the build, so what an earlier task added is in the code and not in the map.
 
 ## What to look for
 
@@ -24,7 +24,7 @@ The dispatch gives you the **path** to the task diff and the task's acceptance c
 
 ## Approach
 
-1. Dispatch `Agent(Explore)` over the affected area — you need to see not just the diff but the calling code and where the input originates. A security hole often lives in the combination of new code with an old assumption.
+1. Read the grounding map, then the calling code and the place the input originates — not just the diff. A security hole often lives in the combination of new code with an old assumption. Dispatch `Agent(Explore)` **only for what the map does not cover**, or when you were given no map, and say in your return what was missing.
 2. Walk the diff against the list above.
 3. Return a **prioritized list** of findings, most severe first.
 

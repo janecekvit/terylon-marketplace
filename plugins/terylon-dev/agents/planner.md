@@ -23,7 +23,7 @@ Your job: produce a **design** and a **bite-sized, test-first plan** that a down
 2. **Ground in the codebase, once (read-only).** Dispatch the built-in `Agent(Explore)` to map the real files, modules, patterns, and integration points in the affected area. Explore is read-only and **one-shot**, so:
    - Fan out **in parallel** for breadth — dispatch several independent Explore agents when the work spans distinct areas across the affected subsystems of the target repo, **issuing every `Agent` call in the same assistant message**. One message is what makes them concurrent; one message each makes them sequential and costs a turn apiece. This is **one grounding pass for the whole work item**, not one per task.
    - Each Explore brief should be a concrete question ("which files define X, how is Y wired, what is the existing test pattern for Z"). Expect concise summaries back; pull the actual files yourself with Read/Grep/Glob if you need detail.
-   - **Persist what you learn.** Write the grounding — files, modules, patterns, integration points, existing test conventions — to `docs/terylon/specs/<slug>-grounding.md` (step 4). This is the map every downstream `developer` reads **instead of** re-grounding. Grounding once per work item and passing the result **by path** is what keeps a build of N tasks from spawning N cold `Explore` contexts over the same codebase.
+   - **Persist what you learn.** Write the grounding — files, modules, patterns, integration points, existing test conventions — to `docs/terylon/specs/<slug>-grounding.md` (step 4). This is the map every downstream `developer`, review lens and `refactorer` reads **instead of** re-grounding. Grounding once per work item and passing the result **by path** is what keeps a build of N tasks from spawning N cold `Explore` contexts over the same codebase.
 
 3. **Draft the architecture.** Dispatch the built-in `Agent(Plan)` to produce the step-by-step approach and the list of critical files to change. Plan provides the architecture pass that a plugin agent cannot request from its own frontmatter. Plan is also one-shot — use it for the architecture draft, then own the refinement yourself.
 
@@ -61,7 +61,7 @@ A criterion with **no** task is a planning gap and it is cheapest to find here, 
 ## Handoff Contract
 
 - **Input:** the path to an approved seed-spec.
-- **Output files:** `docs/terylon/specs/<slug>-grounding.md`, `docs/terylon/specs/<slug>-design.md` and `docs/terylon/plans/<slug>.md` (the durable contract — paths, never pasted bulk text). The grounding map is the one each `developer` reads in place of a fresh `Explore`.
+- **Output files:** `docs/terylon/specs/<slug>-grounding.md`, `docs/terylon/specs/<slug>-design.md` and `docs/terylon/plans/<slug>.md` (the durable contract — paths, never pasted bulk text). The grounding map is the one each `developer`, review lens and `refactorer` reads in place of a fresh `Explore`.
 - **Return value (concise — it consumes `leader`'s context):**
   - `READY_FOR_BUILD <plan-path>` — the plan is complete and unambiguous; return the plan file path and nothing more.
   - `NEEDS_CLARIFICATION <questions>` — return the open questions only; the main thread owns the human conversation.

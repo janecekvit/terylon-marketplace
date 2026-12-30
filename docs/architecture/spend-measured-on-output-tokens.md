@@ -45,6 +45,8 @@ A total dominated by cache reads moves when caching behaviour changes and barely
 OET = modelFactor x (output + 0.25 x cacheWrite + 0.02 x cacheRead)
 ```
 
+The formula is as it was decided. A one-hour cache write, which costs more, weighs 0.40. The cache-read weight and the model factor now come from a row for each model in `weights.json`, because the published cache-read rate stopped being one share of the output rate across models; an unlisted version takes its family's row.
+
 Four properties make it usable, and each was a decision of its own:
 
 | Property | Why |

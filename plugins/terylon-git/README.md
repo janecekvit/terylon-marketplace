@@ -30,7 +30,7 @@ Anyone working in a git repository. Directly for local review and worktree isola
 
 - **`create-workspace`** — an isolated git worktree on a new branch. Detects existing isolation first (never nests), prefers any native worktree tooling the environment exposes, and falls back to `git worktree add` into a project-local `.claude/worktrees/` (the same root native tooling uses). The base branch is detected from the repo, never hard-coded.
 - **`code-review`** — the review engine. Local mode walks a priority chain (working tree → staged → branch vs. detected base); sub-skill mode takes an explicit scope and returns structured YAML findings. It carries the judgment and writes nowhere.
-- **`finish-branch`** — integrating a finished branch: verify the suite on the tree being integrated, detect whether the work sits in a worktree, present merge / push-for-a-pull-request / keep-as-is, and clean up only worktrees this marketplace created. Pure git; opening the pull request on a specific forge belongs to the transport above it.
+- **`finish-branch`** — integrating a finished branch: verify the suite on the tree being integrated, detect whether the work sits in a worktree, present push-for-a-pull-request / keep-as-is, and a local merge only into a base that is neither protected nor the default branch, and clean up only worktrees this marketplace created. Pure git; opening the pull request on a specific forge belongs to the transport above it.
 **Agent:**
 
 - **`code-reviewer`** — the thorough review pass: isolated worktree off the base branch, several independent review lenses in parallel, then adversarial verification of every candidate finding. Returns only what survives. It takes a base ref and a diff — no PR URL, no forge access — so it works on a local branch just as well as on a pull request.
@@ -68,4 +68,4 @@ The boundary is enforced by the same test in both directions. `delegate-to-repo-
 /terylon-git:code-review
 ```
 
-`code-reviewer` is an agent, not a command — it is dispatched by `pr-reviewer` (in `terylon-forge`) or directly when you want a thorough pass over a local branch.
+`code-reviewer` is an agent, not a command — it is dispatched by `leader` (in `terylon-dev`), by `pr-reviewer` (in `terylon-forge`), or directly when you want a thorough pass over a local branch.

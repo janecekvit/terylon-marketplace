@@ -52,7 +52,7 @@ test (this skill — main thread, the only place that can ask the user)
 
 The gate lives here because `AskUserQuestion` works only on the main thread. The tester ends its run after verifying and is re-dispatched afterwards; state survives in the result file, so nothing is lost across the hand-off — the same mechanic `develop` uses with `leader`.
 
-**The ending is not the gate.** A gate does two things at once — it pauses for a person and it ends the instance — and `--auto` removes only the first. Verify reads the plan, the criteria, the diff and every per-claim subagent's return; the write needs the result file and nothing else, so it always starts from a fresh instance. The `CONTINUE` edge is that same hand-off with nobody in it.
+**The ending is not the gate.** A gate does two things at once — it pauses for a person and it ends the instance — and `--auto` removes only the first. Verify reads the plan, the criteria, the diff and every claim subagent's return; the write needs the result file and nothing else, so it always starts from a fresh instance. The `CONTINUE` edge is that same hand-off with nobody in it.
 
 With several items, the same shape runs once per item and the testers run **concurrently**:
 
@@ -88,7 +88,7 @@ Returns are handled **as they arrive**, not at a barrier. Waiting for the slowes
 
 ### 2. Intake — the only interactive gate before work
 
-`AskUserQuestion`, **one question per message**. Ask **only what is genuinely open**:
+`AskUserQuestion`. **Put independent questions together in one call**, which takes up to four; a question whose options depend on an earlier answer goes alone, after it. Ask **only what is genuinely open**:
 
 - the **repository under test** — default the current checkout;
 - the **fixtures directory** — default a throwaway temp directory; never the repository under test.
@@ -104,7 +104,7 @@ Dispatch **`Agent(terylon-test:tester)`** with **paths and identifiers** — the
 | Return | What to do |
 |---|---|
 | `CONTINUE <result-path> verify` | **Re-dispatch the tester to write from that result path immediately. Ask the user nothing.** It arrives only when the write was already approved — under `--auto`, or when the dispatch said so — so there is no gate here to host. Name the new dispatch `tester-<item>-write` so the run's spend record separates the two phases. |
-| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion` (one at a time), fold the answers into the brief, re-dispatch the tester. |
+| `NEEDS_CLARIFICATION <questions>` | Put them to the user via `AskUserQuestion`, grouped as in the intake, fold the answers into the brief, re-dispatch the tester. |
 | `AWAITING_WRITE_APPROVAL <result-path>` | **Write-back gate** — read the result and show the user what would be written: the PR test plan regrouped, the acceptance-criteria ticks and downgrades, the coverage map between the two, and the evidence. Wait for consent. On consent, re-dispatch the tester to **write** from that result path. `--dry-run` **stops here**. |
 | `VERIFICATION_COMPLETE <report>` | The write-back is done (or there was nothing to write — a checklist with no URL). Continue to step 4. |
 | `BLOCKED <reason>` | Show the reason and ask how to proceed. |
@@ -113,11 +113,11 @@ Dispatch **`Agent(terylon-test:tester)`** with **paths and identifiers** — the
 
 #### Batch answers before re-dispatching
 
-Each re-dispatch starts a fresh tester that reads the brief again, so the cost is per re-dispatch, not per answer. When a return needs several answers, ask them one question per message, then fold them all into the brief and re-dispatch the tester **once**.
+Each re-dispatch starts a fresh tester that reads the brief again, so the cost is per re-dispatch, not per answer. When a return needs several answers, collect them all, then fold them into the brief and re-dispatch the tester **once**.
 
 ### 4. Report the run's token spend
 
-After every item's verification is complete, invoke **`measure-token-spend`** (from `terylon-core`, loaded by name) for the current session and write its report to `docs/terylon/monitoring/<session>-tokens.md`, surfacing the per-tier summary in one line. It reads the run's transcripts **off-context**, so the report costs almost nothing to produce, and it attributes each tester's per-claim fan-out to the subagent tier. This is the same call and skill `develop` makes at its Gate 3; reusing it keeps one measurement method rather than two counters that drift. It runs under `--auto` too — there is nothing to consent to, since it only reads, and it writes to the operator's own session project, never a tracked file in the repository under test.
+After every item's verification is complete, invoke **`measure-token-spend`** (from `terylon-core`, loaded by name) for the current session and write its report to `docs/terylon/monitoring/<session>-tokens.md`, surfacing the per-tier summary in one line. It reads the run's transcripts **off-context**, so the report costs almost nothing to produce, and it attributes each tester's fan-out over the claims to the subagent tier. This is the same call and skill `develop` makes at its Gate 3; reusing it keeps one measurement method rather than two counters that drift. It runs under `--auto` too — there is nothing to consent to, since it only reads, and it writes to the operator's own session project, never a tracked file in the repository under test.
 
 ## Fan-out — several items
 
@@ -141,7 +141,7 @@ Do **not** wait for all testers before hosting any gate. A tester that returns `
 
 ### The ceiling
 
-Each tester fans out one subagent per independent claim, so a handful of PRs is already dozens of concurrent agents. **Above five items, say so and ask** whether to proceed or split into batches; **above ten, refuse** and propose batches — past the harness's concurrency limit a further agent is refused until a running one finishes; dispatch it again then. The extra items buy latency, not throughput.
+Each tester fans out a subagent for each larger claim and one for the small ones, so a handful of PRs can already be dozens of concurrent agents. **Above five items, say so and ask** whether to proceed or split into batches; **above ten, refuse** and propose batches — past the harness's concurrency limit a further agent is refused until a running one finishes; dispatch it again then. The extra items buy latency, not throughput.
 
 ## Verification
 

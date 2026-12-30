@@ -39,21 +39,22 @@ develop (skill, main thread — the only place that can ask the user)
     │   └── <repo-local specialist>      conditional — see below
     ├── CONTINUE <ledger> task-N ───────▶ re-dispatched at once, asks nobody
     ├── security-reviewer     ┐
-    ├── performance-reviewer  │ all four dispatched from one message,
-    ├── architecture-reviewer │ parallel, read-only
-    ├── edge-case-reviewer    ┘
+    ├── performance-reviewer  │ those the task's diff touches, from one
+    ├── architecture-reviewer │ message, parallel, read-only; none when
+    ├── edge-case-reviewer    ┘ the plan has one task
     │   └── <repo-local specialist>      conditional; capability gate below
     ├── refactorer                       simplify while tests stay green
     └── whole-branch review:
-        ├── code-reviewer                no PR yet — the usual case
+        ├── code-reviewer                with or without a PR
         │   └── code defect ──▶ developer, then review again (max 3 rounds)
-        └── pr-reviewer ──▶ code-reviewer  a PR exists; findings land on it
+        └── pr-reviewer                  a PR is open: posts those findings, once
+                                         you agreed; reviews nothing itself
                                          ▲
                               Gate 3 ────┘  PR / finish ... asks
                                             └── /code-review ultra   offered, never launched
 ```
 
-Two feedback edges are easy to miss. A **code defect** found by a review goes back to `developer` and the branch is reviewed again, bounded at three rounds so a fix that provokes the next finding cannot oscillate forever. A **design defect** — the wrong boundary, a responsibility in the wrong module — goes back to `planner` instead, and if the revised plan differs from the one the user approved it returns through Gate 1, because that is no longer the plan they saw.
+Two feedback edges are easy to miss. A **code defect** found by a review goes back to `developer` and the branch is reviewed again, bounded at three rounds so a fix that provokes the next finding cannot oscillate forever. Only a defect starts another round: missing tests are added without one, and nits are named at the end. A **design defect** — the wrong boundary, a responsibility in the wrong module — goes back to `planner` instead, and if the revised plan differs from the one the user approved it returns through Gate 1, because that is no longer the plan they saw.
 
 At Gate 3 the skill may **offer** `/code-review ultra`, the harness's heavier multi-agent review, when the diff is large or security-sensitive. It cannot run it: that command is user-triggered and billed, and no skill or agent can invoke it.
 
@@ -66,9 +67,9 @@ The `<repo-local specialist>` branches are **not part of this plugin**. A target
 **Skills:**
 
 - **`develop`** — the entry point on the main thread. It parses flags, runs the intake clarification, dispatches `leader` and hosts the gates. It is a skill and not an agent, because **only the main thread can ask the user**.
-- **`brainstorm`** — the step before a plan exists: it grounds a vague idea in the repository, runs a one-question-at-a-time dialogue, writes a design document with the alternatives it rejected, and decomposes the result into seed-specs. It is **also the second mode of `develop`'s Gate 0**, reached by triage when an item states no outcome — it ends where that gate ends, at an approved seed-spec, so it stands in for the gate rather than running before it. Like `develop`, a skill rather than an agent, because it is nothing but questions.
+- **`brainstorm`** — the step before a plan exists: it grounds a vague idea in the repository, runs a dialogue, writes a design document with the alternatives it rejected, and decomposes the result into seed-specs. It is **also the second mode of `develop`'s Gate 0**, reached by triage when an item states no outcome — it ends where that gate ends, at an approved seed-spec, so it stands in for the gate rather than running before it. Like `develop`, a skill rather than an agent, because it is nothing but questions.
 - **`write-plan`** — the implementation plan's format: header, global constraints, file map, task shape with interfaces, the no-placeholder rules and the self-review. Written for an implementer who sees only their own task. `planner` emits its artifacts in this format.
-- **`run-build-loop`** — the controller's mechanics for executing a plan: the ledger that survives a compaction, the pre-flight scan before the first task, the bounded fix rounds with their model escalation, and how to pick a tier per role. `leader` runs it rather than hand-rolling a per-task loop.
+- **`run-build-loop`** — the controller's mechanics for executing a plan: the ledger that survives a compaction, the pre-flight scan before the first task, and the bounded fix rounds, where alone an agent gets a stronger model than the session's. `leader` runs it rather than hand-rolling a per-task loop.
 
 - **`background-run`** — hands a long piece of work to a background agent and **writes the commit-after-every-step discipline into the prompt it dispatches**, so an interruption costs one step rather than the run. It reports the session id, the worktree and the branch, because `claude --bg` prints neither of the last two. It stands outside the `develop` chain: it dispatches a session, not a persona, and nothing in the pipeline calls it.
 
@@ -76,12 +77,12 @@ The `<repo-local specialist>` branches are **not part of this plugin**. A target
 
 **Agents:**
 
-- **`leader`** — owns the iteration loop: dispatches the other agents, reads their reports, decides on the next round, keeps the ledger. At a gate it returns control upwards. For the whole-branch review at the end it dispatches `terylon-git:code-reviewer`, or `terylon-forge:pr-reviewer` when a pull request already exists and the findings should land there.
+- **`leader`** — owns the iteration loop: dispatches the other agents, reads their reports, decides on the next round, keeps the ledger. At a gate it returns control upwards. For the whole-branch review at the end it dispatches `terylon-git:code-reviewer`; when a pull request is already open, `terylon-forge:pr-reviewer` posts those findings to it once the user agreed.
 - **`planner`** — turns an agreed brief into a design and a bite-sized TDD plan, grounded in the codebase via `Explore`. It never guesses — when something is unclear it returns `NEEDS_CLARIFICATION`.
 - **`developer`** — implements a single task test-first: red → green → refactor → commit → self-review.
 - **`debugger`** — on a test failure it proceeds systematically: hypothesis → reproduction → minimal fix.
 - **`refactorer`** — once the tests are green it goes through the diff for simplification, reuse and consistency.
-- **`edge-case-reviewer`**, **`security-reviewer`**, **`performance-reviewer`**, **`architecture-reviewer`** — read-only review lenses running in parallel, each with its own angle. They propose, they do not edit.
+- **`edge-case-reviewer`**, **`security-reviewer`**, **`performance-reviewer`**, **`architecture-reviewer`** — read-only review lenses running in parallel, each with its own angle. They propose, they do not edit. After a task `leader` runs only the ones its diff touches and the run names the rest, and none at all when the plan has one task; the review of the whole branch looks through all of them.
 
 Every persona here is **generic by design** — that is what lets the same pipeline run over any repository. Where the target repo ships an agent that knows the stack better, the persona delegates to it rather than approximating it, under the `delegate-to-repo-agents` convention from `terylon-core`. The persona keeps ownership: it verifies what returns, its report names the delegation, and its own return values are unchanged.
 
