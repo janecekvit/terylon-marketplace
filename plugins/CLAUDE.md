@@ -89,6 +89,8 @@ Consumers only re-fetch when this field changes, so pushing to `main` without a 
 4. Bump the version on every commit — see *Versioning* above.
 5. Open a PR against `main`, following `.claude/rules/git-workflow.md`.
 
+**Removing a plugin** deletes its folder and its `plugins[]` entry, and adds `"<slug>": null` to `renames` in `marketplace.json`: Claude Code then drops the key from a consumer's settings on the next refresh, instead of reporting *Plugin … not found in marketplace*. Never delete an entry from `renames`, because a consumer may refresh long after. What the consumer sees goes into `docs/onboarding/migrating.md`.
+
 ## Skill conventions
 
 These conventions apply to every skill under `plugins/terylon-<role>/skills/<skill>/`. **Every skill follows the [Agent Skills specification](https://agentskills.io/specification)**, and `tests/skill-spec/skill-spec.test.js` holds each one to it in the *Unit suites* job.

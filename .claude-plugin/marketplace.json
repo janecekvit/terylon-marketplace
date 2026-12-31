@@ -5,6 +5,9 @@
   "owner": {
     "name": "Vít Janeček"
   },
+  "renames": {
+    "terylon-os": null
+  },
   "plugins": [
     {
       "name": "terylon-git",
