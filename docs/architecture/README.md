@@ -167,6 +167,7 @@ merge, the owner's, on the green commit`"]:::gate
 | [spend-measured-on-output-tokens](./spend-measured-on-output-tokens.md) | why a run's cost is measured from its own transcripts, weighted, rather than from the harness's figures |
 | [superpowers-left-the-dependency-set](./superpowers-left-the-dependency-set.md) | why a dependency on a foreign marketplace was removed, and what replaced its six skills |
 | [one-source-of-truth-reached-from-two-places](./one-source-of-truth-reached-from-two-places.md) | why Agentic OS on the owner's host is the only source of truth, reached through one `/mcp` from the PC and from the phone through Remote Control; the pane it describes was removed |
+| [an-archive-is-found-by-its-tools](./an-archive-is-found-by-its-tools.md) | why `develop` recognises an archive server by the tools it offers, stores without a question, and declares and names none |
 | [diagrams-are-mermaid-blocks](./diagrams-are-mermaid-blocks.md) | why a diagram is a Mermaid block that opens with its keyword and asks for ELK by an init directive, and what D2 and front matter cost before it |
 | [every-rule-has-one-owner](./every-rule-has-one-owner.md) | why a rule is stated once and pointed at everywhere else, what the first sweep found, and why nothing but review enforces it yet |
 

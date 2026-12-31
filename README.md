@@ -288,7 +288,7 @@ The install stage installs a pinned Claude Code, from the lockfile in [`.github/
 
 The unit suites run with Node's built-in coverage, and the job uploads the lcov report to [Codecov](https://codecov.io/gh/janecekvit/terylon-marketplace) without a stored token (OIDC); coverage is informational there, as set in [`codecov.yml`](./codecov.yml), and never fails a check.
 
-**The harness's other two stages stay manual, on purpose.** `author` and `github-only` drive the skills through a model, headless, and judge what it writes:
+**The harness's other three stages stay manual, on purpose.** `author`, `github-only` and `archive` drive the skills through a model, headless, and judge what it writes:
 
 - they need a Claude login, and putting one in CI means a repository secret that any workflow change could reach. On a public repository, that is the wrong trade for a check a maintainer can run;
 - they cost about $3 a run, and on every push that is a bill for unchanged skills;

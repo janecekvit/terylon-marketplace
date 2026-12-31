@@ -71,7 +71,7 @@ terylon-os                        Terylon itself, the agentic OS extension: /mcp
 
 `terylon-core` is the **root every other plugin sits on**, and it carries only what all of them may need: `delegate-to-repo-agents` (the capability test a persona applies before dispatching an agent the target repository ships) and `measure-token-spend`, plus a `SubagentStop` hook that records per-agent spend as a run proceeds without anything having to invoke it. It can still be enabled alone for the measurement.
 
-**Nothing here depends on another marketplace**; why is in `docs/architecture/superpowers-left-the-dependency-set.md`.
+**Nothing here depends on another marketplace**; why is in `docs/architecture/superpowers-left-the-dependency-set.md`. `develop` stores a finished task's documents in an archive server where the session has one, found by its tools and never declared: `docs/architecture/an-archive-is-found-by-its-tools.md`.
 
 **A component lives in the lowest plugin that all of its consumers can reach.** How consumers are counted, the test that decides it and the worked examples are stated once, in `plugins/CLAUDE.md`, under *Where a component belongs*.
 
@@ -174,6 +174,7 @@ The suites under `/tests/`, none distributed. **Run the end-to-end harness befor
 | skill spec | `node --test tests/skill-spec/skill-spec.test.js` | every skill follows the Agent Skills specification: only its frontmatter keys, the name equal to its directory and well-formed, a `Use when` description of 1–1024 characters, `allowed-tools` space-separated, a body under 500 lines and about 5000 tokens, only `references/`, `assets/` and `scripts/` beside `SKILL.md`, every file reference inside the skill, one level deep and existing, and marked copies of a reference identical; each rule's planted breach is caught | free, milliseconds |
 | no history in code | `node --test tests/no-history-in-code/no-history-in-code.test.js` | an added comment line naming a PR, an issue, a work item or a date is annotated as a warning and the script still exits 0; code, strings and prose are left alone; its own error exits 1 | free, about a second |
 | hosted run | `node --test tests/terylon-dev-host/terylon-dev-host.test.js` | every agent of every plugin follows the session's model, and `develop --no-finish` ends at `BUILD_COMPLETE` with no push, no pull request and, for prose items, no adapter | free, milliseconds |
+| archive step | `node --test tests/terylon-dev-host/terylon-dev-archive.test.js` | `terylon-dev` names no archive's server and declares no plugin for one, `develop`'s own body carries what an archive is and what never goes in, and its reference maps a run's files to the five kinds | free, milliseconds |
 | plugin versions | `node --test tests/versions/check-plugin-versions.test.js` | a changed plugin without a raised version fails, a patch or minor raise passes, a major raise fails without the label `major` and passes with it, a new plugin passes from 1.0.0 up, a deleted one passes, a malformed version fails, and a version `marketplace.json` lists must equal `plugin.json`'s — the pure rules, and the command line end to end in a throwaway repository | free, seconds |
 | architecture diagrams | `node --test tests/architecture-diagrams/architecture-diagrams.test.js` | every Mermaid block in `docs/architecture/` and the root `README.md`'s plugin graph is a flowchart; no block in `README.md` and `docs/` opens with front matter; every flowchart there opens with its keyword and, on the next line, the ELK init directive with its `padding: 16`, and sets no `theme`, `themeVariables` or `fontFamily` and no HTML in a label; every subgraph has a `style` with an explicit `color:` and a dashed stroke, and that title reaches 3.75:1 on its tinted fill over both GitHub backgrounds, `#ffffff` and `#0d1117`, with the colours #48 found unreadable in dark mode caught; the adaptive style of `.claude/rules/markdown.md`; no `.d2` or `.svg` is left there, and the plugin graph draws exactly the edges every `plugin.json#dependencies` declares, dashed exactly where the chain already reaches the target; whether a block parses is checked by hand with mermaid-cli, since no job starts a browser | free, milliseconds |
 | git guard | `node --test tests/git-guard/git-guard.test.js` | `.claude/hooks/git-guard.js` refuses a commit, an `Edit`/`Write` or a push of `HEAD` on `main` and any push naming `main`, follows `cd` and `git -C` through `$VAR`, `${VAR}`, `%VAR%`, earlier assignments and `~`, names a target it cannot resolve in the refusal, and passes everything else — against real throwaway repositories and a linked worktree | free, seconds |
@@ -197,14 +198,17 @@ run.js
 │                   checked against every skill, agent, hook and MCP server the clone carries
 ├── author ........ create-user-story, create-feature — two turns each (draft, then "push"),
 │                   on an Azure DevOps fixture and a GitHub fixture
-└── github-only ... develop, planner, create-feature, review-pr handed an Azure DevOps item
-                    with only terylon-github loaded; then the ado server made unreachable
+├── github-only ... develop, planner, create-feature, review-pr handed an Azure DevOps item
+│                   with only terylon-github loaded; then the ado server made unreachable
+└── archive ....... develop taken up at BUILD_COMPLETE, with an archive server, with one that
+                    has the task already, with none, and with one that fails
 ```
 
 | Stand-in | Reached through | Records |
 |---|---|---|
 | `tests/e2e/stubs/mcp-http-stub.js` `/ado/mcp` — the remote Azure DevOps server's work-item tools and its two attachment tools, typed, refusing any call without `orgName` | the server `ado`: in the install stage registered by `terylon-ado`'s own `connect` into the scratch config; in a headless run given by `--mcp-config` under `--strict-mcp-config` | every `tools/call`, per scenario |
 | `tests/e2e/stubs/mcp-http-stub.js` `/terylon/mcp` — Terylon's `/mcp`, connecting and offering nothing | the `terylon-os` plugin's own server, `TERYLON_URL` pointing at it | nothing |
+| `tests/e2e/stubs/mcp-http-stub.js` `/archive/mcp` — an archive server's `put`, `list` and `get`, or, failing, an error to every call | the server `papers` by `--mcp-config`: a name that does not say archive, because `develop` must find it by its tools | every `tools/call`, and the documents it stores |
 | `tests/forge-port/fake-gh.js` | a `gh` wrapper first on `PATH` | every invocation, and the issues and comments it stores |
 
 **No credential appears anywhere in the harness.** Stage 1 runs in the scratch config, which holds no login — the init event it reads arrives before the first API call. The headless stages run under the operator's **own** Claude Code login, never read or copied, with the consumer-installed plugins loaded by `--plugin-dir`; forge tokens are stripped from their environment, and every forge call goes to a stand-in.

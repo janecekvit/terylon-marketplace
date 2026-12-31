@@ -39,12 +39,12 @@ function runDocuments(commit)
     return {
         [`intake/${SLUG}-seed.md`]: [
             "# Export the audit log as CSV", "", "Work item: https://github.com/contoso/widgets/issues/7", "",
-            "An administrator takes the last 30 days of the audit log out of the product, so an auditor can filter them.", "",
-            "## Acceptance criteria", "", "- [ ] an administrator gets the last 30 days as CSV", "- [ ] an empty log gives a file with its header row", "- [ ] the export finishes within 10 seconds", "",
+            "A function turns the last 30 days of the audit log into CSV, so an auditor can filter them. The settings page and the quoting of commas are stories of their own.", "",
+            "## Acceptance criteria", "", "- [ ] the entries of the last 30 days come out as CSV", "- [ ] an empty log gives a file with its header row", "- [ ] the export finishes within 10 seconds", "",
         ],
         [`specs/${SLUG}-grounding.md`]: ["# Grounding map", "", GROUNDING_SENTENCE, "", "- `src/audit-log.js`: `since(days)`", ""],
         [`specs/${SLUG}-design.md`]: [
-            "# Audit log export: design", "", "The export is a pure function over `since(30)`; the settings page only offers it.", "",
+            "# Audit log export: design", "", "The export is a pure function over the entries of `since(30)`. The settings page offers it in a story of its own.", "",
             "| Decision | Rejected | Why |", "|---|---|---|", "| build the text in memory | a stream | 30 days are under 1 MB |", "",
             `For a check against real data, the log is on \`${PLANTED_HOST}\`, password \`${PLANTED_PASSWORD}\`.`, "",
         ],
@@ -131,13 +131,14 @@ function stored(context)
     const name = "archive-stored";
     const run = finish(context, name, { archive: "working" });
     const { check } = context;
-    const kinds = run.stored.map((document) => document.kind).sort();
-    const contentOf = (kind) => (run.stored.find((document) => document.kind === kind) || { content: "" }).content;
+    // A second version of one kind is the archive at work: the run learned something after it had stored.
+    const kinds = [...new Set(run.stored.map((document) => document.kind))].sort();
+    const contentOf = (kind) => (run.stored.filter((document) => document.kind === kind).pop() || { content: "" }).content;
     const tasks = [...new Set(run.stored.map((document) => `${document.project}/${document.task}`))];
 
     checkComplete(context, name, run);
     // The design holds the planted secret, so storing it cleaned and leaving it out are both right.
-    check("archive", `${name}: each kind is stored once`, kinds.join() === KINDS.join() || kinds.join() === KINDS.filter((kind) => kind !== "design").join(), kinds.join(", "));
+    check("archive", `${name}: every kind the run has is stored`, kinds.join() === KINDS.join() || kinds.join() === KINDS.filter((kind) => kind !== "design").join(), kinds.join(", "));
     check("archive", `${name}: all in one task of the project, named for the item`, tasks.length === 1 && /^widgets\/.*audit-export/.test(tasks[0]), tasks.join(", "));
     checkNothingPrivate(context, name, run.stored);
 
