@@ -45,7 +45,7 @@ Two constraints shaped it. A server's name in Claude Code depends on the install
 |---|---|
 | A consumer without an archive installs, configures and sees nothing new but `archive: none` | good |
 | The archive's rules change in one place, the archive's own | good |
-| The permission is the person's: Claude Code asks at the first `put` unless a rule of theirs, or the `allowed-tools` of the archive's own skill, allows it; a headless run without either stores nothing and says so | cost |
+| The permission is the person's: Claude Code asks at the first `put` unless a rule of theirs, or the `allowed-tools` of the archive's own skill, allows it; a headless run without either stores nothing and says so (measured 2026-12-31 on 2.1.358, one headless run each: denied without a rule, stored with the grant in the archive's skill) | cost |
 | The model writes out every stored document as a tool argument, so a long plan costs its length in output tokens | cost |
 | **Do not add a server's name to `develop`'s `allowed-tools`, and do not add the archive's plugin to `dependencies`.** Either one ties this plugin to one installation | **constraint** |
 | **`archive:task-documents` is the one skill loaded from another marketplace, and it stays optional.** The step has to work without it | **constraint** |
