@@ -528,7 +528,7 @@ gh api graphql -f search="repo:$OWNER/$REPO is:pr is:open review-requested:@me -
 | `review` | `approved`, `changes-requested`, `required` or `none` | `reviewDecision`; empty is `none` |
 | `unresolvedThreads` | a count | the review threads with `isResolved` false, of the first 100 |
 | `openChecklistItems` | a count of `- [ ]` boxes in the description | `body` |
-| `isBlocked` | boolean, or `null` when unknown — a rule of the target branch refuses the merge | `mergeStateStatus` is `BLOCKED` or `BEHIND` |
+| `isBlocked` | boolean, or `null` when unknown — a rule of the target branch refuses the merge | `mergeStateStatus`: `BLOCKED` and `BEHIND` are `true`, `UNKNOWN` or a word not listed here is `null` |
 
 ```bash
 gh api graphql -f search="repo:$OWNER/$REPO is:pr is:open author:@me sort:updated-desc" -f query='
@@ -544,13 +544,13 @@ gh api graphql -f search="repo:$OWNER/$REPO is:pr is:open author:@me sort:update
       total: .issueCount,
       entries: [.nodes[] | {
         id: .number, title, url, isDraft,
-        hasConflicts: ({"CONFLICTING": true, "MERGEABLE": false}[.mergeable]),
+        hasConflicts: ({"CONFLICTING": true, "MERGEABLE": false}[.mergeable // ""]),
         checks: (.commits.nodes[0].commit.statusCheckRollup.state as $state
           | if $state == null then "none" else ({"SUCCESS": "passing", "FAILURE": "failing", "ERROR": "failing", "PENDING": "pending", "EXPECTED": "pending"}[$state] // "unknown") end),
         review: ({"APPROVED": "approved", "CHANGES_REQUESTED": "changes-requested", "REVIEW_REQUIRED": "required"}[.reviewDecision // ""] // "none"),
         unresolvedThreads: ([.reviewThreads.nodes[] | select(.isResolved | not)] | length),
         openChecklistItems: ([.body | split("\n")[] | select(test("^\\s*[-*] \\[ \\]"))] | length),
-        isBlocked: (if .mergeStateStatus == "UNKNOWN" then null else (.mergeStateStatus == "BLOCKED" or .mergeStateStatus == "BEHIND") end)
+        isBlocked: ({"BLOCKED": true, "BEHIND": true, "CLEAN": false, "DIRTY": false, "DRAFT": false, "HAS_HOOKS": false, "UNSTABLE": false}[.mergeStateStatus // ""])
       }]
     }'
 ```

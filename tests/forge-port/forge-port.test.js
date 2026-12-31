@@ -926,10 +926,11 @@ test("the listing recipes only read: nothing is stored and no mutation is sent",
     assert.ok(readLog(directory).every((call) => call[0] === "api" && call[1] === "graphql" && !call.some((argument) => /mutation/.test(argument))));
 });
 
-test("teeth: a query that forgets the merge state never reports a pull request as free of conflicts", { skip: JQ_SKIP }, () =>
+test("teeth: a query that forgets the merge state reports it as unknown, never as free of conflicts or rules", { skip: JQ_SKIP }, () =>
 {
     const directory = createFixture({ pullRequests: [pullRequest(1, {})] });
-    const { entries } = runWaitingOperation(directory, "list-my-pull-requests", (text) => text.replace(" mergeable ", " "));
+    const { entries } = runWaitingOperation(directory, "list-my-pull-requests", (text) => text.replace(" mergeable mergeStateStatus ", " "));
 
     assert.strictEqual(entries[0].hasConflicts, null);
+    assert.strictEqual(entries[0].isBlocked, null);
 });
