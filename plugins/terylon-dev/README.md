@@ -51,7 +51,9 @@ develop (skill, main thread — the only place that can ask the user)
                                          you agreed; reviews nothing itself
                                          ▲
                               Gate 3 ────┘  PR / finish ... asks
-                                            └── /code-review ultra   offered, never launched
+                                            ├── /code-review ultra   offered, never launched
+                                            └── archive              the documents stored, asks nothing;
+                                                                     only where the session has one
 ```
 
 Two feedback edges are easy to miss. A **code defect** found by a review goes back to `developer` and the branch is reviewed again, bounded at three rounds so a fix that provokes the next finding cannot oscillate forever. Only a defect starts another round: missing tests are added without one, and nits are named at the end. A **design defect** — the wrong boundary, a responsibility in the wrong module — goes back to `planner` instead, and if the revised plan differs from the one the user approved it returns through Gate 1, because that is no longer the plan they saw.
@@ -118,6 +120,18 @@ The plugin is deliberately thin. Isolation goes through `create-workspace` and f
 }
 ```
 
+## An archive for the documents (optional)
+
+A run's seed-spec, design, plan and reviews live in the gitignored `docs/terylon/` and go with the worktree. **When your session has an archive server, `develop` stores them there at the end of a run**, once per work item, together with a short verification: what was tested, on which commit, and what was not. The final report names every stored place. Without an archive nothing changes, and the report says `archive: none`.
+
+| | |
+|---|---|
+| **What counts as one** | an MCP server you connected yourself with the tools `put`, `list` and `get`, whose `put` takes `project`, `task`, `kind` and `content`. Its name does not matter, and this plugin neither ships nor requires one |
+| **What goes there** | `specification`, `design`, `plan`, `review` and `verification`, as far as the run has them. The grounding map, the ledger and the token report stay behind |
+| **What does not** | secrets, tokens and private addresses: they are replaced, or the document is left out and named |
+| **Permission** | `develop` asks no question of its own; Claude Code asks for the tool as your settings say. For an unattended run allow the server's `put` and `list` in your `permissions.allow`, or the archive step stores nothing and says so |
+| **When it fails** | one line in the report; the run is as complete as it was |
+
 ## Usage
 
 ```
@@ -126,7 +140,7 @@ The plugin is deliberately thin. Isolation goes through `create-workspace` and f
 /terylon-dev:background-run <work> [--auto | --dry-run]
 ```
 
-- `--dry-run` — `develop`: stops after the plan is approved (a plan, no code). `background-run`: prints the composed prompt and the exact command, and dispatches nothing.
+- `--dry-run` — `develop`: stops after the plan is approved (a plan, no code, nothing archived). `background-run`: prints the composed prompt and the exact command, and dispatches nothing.
 - `--auto` — `develop`: skips the pauses at the gates; `leader` runs the whole loop on its own. `background-run`: dispatches without waiting for the confirmation. The git rules still apply to both.
 - `--here` — stay in the current checkout instead of an isolated worktree
 - `--no-finish` — `develop`: end at `BUILD_COMPLETE`, with no push and no pull request, for a host that finishes the branch itself; with prose items it needs no adapter

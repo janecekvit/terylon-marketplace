@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 //
-// mcp-http-stub — the end-to-end harness's stand-in for the remote MCP server the marketplace's
-// plugins talk to, over Streamable HTTP on 127.0.0.1:
+// mcp-http-stub — the end-to-end harness's stand-ins for the remote MCP servers the
+// marketplace's plugins talk to, over Streamable HTTP on 127.0.0.1:
 //
 //   POST /ado/mcp?state=<file>&log=<file>   Microsoft's remote Azure DevOps server: the work-item
 //                                           tools of its surface under the same names, a small item
 //                                           store, and every tools/call appended to the log
+//   POST /archive/mcp?state=<file>&log=<file>[&mode=failing]
+//                                           an archive server: put, list and get over
+//                                           { documents: [{ project, task, kind, version, content }] };
+//                                           failing, it connects and every call is an error
 //
 // It refuses a tools/call without `orgName`, as the remote server does: the server is addressed at
 // its root, so a recipe that stops passing the organisation turns the harness red instead of reaching
@@ -29,6 +33,7 @@ const MULTILINE_FIELDS = ["System.Description", "Microsoft.VSTS.Common.Acceptanc
 let organisation = "";
 let statePath = "";
 let logPath = "";
+let archiveFails = false;
 
 function readState()
 {
@@ -510,12 +515,122 @@ function answerAdo(message)
     return { jsonrpc: "2.0", id: message.id, error: { code: -32601, message: `Method not found: ${message.method}` } };
 }
 
+const DOCUMENT_KINDS = Object.freeze(["specification", "design", "plan", "verification", "review"]);
+const PLACE = { project: { type: "string", description: "The project, usually the repository's slug (lowercase a-z, 0-9, '.', '_', '-')." }, task: { type: "string", description: "The task in the project, such as 'issue-14' (lowercase a-z, 0-9, '.', '_', '-')." } };
+const KIND = { type: "string", description: `One of: ${DOCUMENT_KINDS.join(", ")}.` };
+const PLACE_NAME = /^[a-z0-9_-](?:[a-z0-9._-]*[a-z0-9_-])?$/;
+
+const ARCHIVE_TOOLS =
+[
+    {
+        name: "put",
+        description: "Stores a task's document, Markdown text, under project, task and kind. The same place again is a new version and every earlier one stays; a text the latest version has already stores nothing, and the answer says so.",
+        inputSchema: { type: "object", properties: { ...PLACE, kind: KIND, content: { type: "string", description: "The whole document, in Markdown." } }, required: ["project", "task", "kind", "content"], additionalProperties: false },
+    },
+    {
+        name: "list",
+        description: "A project's documents, each with its latest version. Never their text: read that with 'get'.",
+        inputSchema: { type: "object", properties: PLACE, required: ["project"], additionalProperties: false },
+    },
+    {
+        name: "get",
+        description: "The latest version of a document.",
+        inputSchema: { type: "object", properties: { ...PLACE, kind: KIND }, required: ["project", "task", "kind"], additionalProperties: false },
+    },
+];
+
+function latestDocument(state, place)
+{
+    return state.documents
+        .filter((document) => document.project === place.project && document.task === place.task && document.kind === place.kind)
+        .sort((left, right) => right.version - left.version)[0];
+}
+
+function callArchive(name, input)
+{
+    const state = readState();
+
+    if (name === "list")
+    {
+        const inProject = state.documents.filter((document) => document.project === input.project && (input.task === undefined || document.task === input.task));
+
+        return inProject.filter((document) => latestDocument(state, document) === document).map(({ content, ...place }) => ({ ...place, length: content.length }));
+    }
+
+    const latest = latestDocument(state, input);
+
+    if (name === "get")
+    {
+        return latest || "There is no such document.";
+    }
+
+    if (!DOCUMENT_KINDS.includes(input.kind) || !PLACE_NAME.test(input.project) || !PLACE_NAME.test(input.task))
+    {
+        throw new Error(`The kinds are ${DOCUMENT_KINDS.join(", ")}; a name is made of a-z, 0-9, '.', '_' and '-', with no dot at either end.`);
+    }
+
+    if (latest !== undefined && latest.content === input.content)
+    {
+        return { stored: false, version: latest.version, message: "The latest version has this text already." };
+    }
+
+    const version = latest === undefined ? 1 : latest.version + 1;
+
+    state.documents.push({ project: input.project, task: input.task, kind: input.kind, version, content: input.content });
+    writeState(state);
+
+    return { stored: true, version };
+}
+
+// One JSON-RPC message to the archive stand-in, or null for a notification.
+function answerArchive(message)
+{
+    if (message.id === undefined)
+    {
+        return null;
+    }
+
+    if (message.method === "initialize")
+    {
+        return { jsonrpc: "2.0", id: message.id, result: { protocolVersion: (message.params && message.params.protocolVersion) || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "document store (e2e stub)", version: "0" } } };
+    }
+
+    if (message.method === "tools/list")
+    {
+        return { jsonrpc: "2.0", id: message.id, result: { tools: ARCHIVE_TOOLS } };
+    }
+
+    if (message.method !== "tools/call")
+    {
+        return { jsonrpc: "2.0", id: message.id, result: {} };
+    }
+
+    record(message.params.name, message.params.arguments);
+
+    try
+    {
+        if (archiveFails)
+        {
+            throw new Error("The server did not answer: its database is not reachable.");
+        }
+
+        return { jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: JSON.stringify(callArchive(message.params.name, message.params.arguments || {}), null, 2) }] } };
+    }
+    catch (error)
+    {
+        return { jsonrpc: "2.0", id: message.id, result: { isError: true, content: [{ type: "text", text: error.message }] } };
+    }
+}
+
+// Which stand-in answers which path.
+const ANSWERS = Object.freeze({ "/ado/mcp": answerAdo, "/archive/mcp": answerArchive });
+
 const server = http.createServer((request, response) =>
 {
     const address = new URL(request.url, "http://127.0.0.1");
-    const answer = address.pathname === "/ado/mcp" ? answerAdo : null;
+    const answer = ANSWERS[address.pathname];
 
-    if (answer === null)
+    if (answer === undefined)
     {
         response.writeHead(404).end();
         return;
@@ -534,6 +649,7 @@ const server = http.createServer((request, response) =>
     {
         statePath = address.searchParams.get("state") || "";
         logPath = address.searchParams.get("log") || "";
+        archiveFails = address.searchParams.get("mode") === "failing";
 
         let message;
 

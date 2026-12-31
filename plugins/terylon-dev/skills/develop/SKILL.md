@@ -52,7 +52,8 @@ develop (this skill — main thread, the only place that can ask the user)
 │   ├── CONTINUE <ledger> task-N ──┐   asks nothing
 │   └───────────────◀──────────────┘   re-dispatched at once, fresh context
 │   └── BUILD_COMPLETE <ledger>
-└── Gate 3   PR / finish ............. asks ✓
+├── Gate 3   PR / finish ............. asks ✓
+└── archive  the item's documents ..... asks nothing; only where the session has an archive
 ```
 
 The gates live here because `AskUserQuestion` works only on the main thread. `leader` ends its run at a gate and is re-dispatched afterwards; state survives in files, so nothing is lost across the hand-off.
@@ -74,7 +75,7 @@ develop (main thread — every question passes through here)
 │      ├── #118 → NEEDS_CLARIFICATION ─▶ ask now ──▶ re-dispatch #118
 │      └── #117 → still planning
 │
-└── Gate 3 ×N ....................... as each build completes
+└── Gate 3 ×N, archive ×N ........... as each build completes
 ```
 
 Returns are handled **as they arrive**, not at a barrier. Waiting for the slowest planner before approving the fastest plan wastes the parallelism the fan-out just bought.
@@ -218,9 +219,13 @@ Invoke **`finish-branch`** (from `terylon-git`, loaded by name). For a pull requ
 
 **Require explicit consent before every commit, push, and PR** — consent for one operation is not consent for the next. **Never merge to the default branch yourself.** `--auto` may skip the *pause*, not these rules.
 
+#### Store the documents
+
+**When the session has an archive — one MCP server with the tools `put`, `list` and `get`, whose `put` takes `project`, `task`, `kind` and `content` — read [`references/archive.md`](references/archive.md) and store there what this item's run wrote**: once per item, when its build is complete and its branch or pull request exists, and before anything removes the worktree, which takes `docs/terylon/` with it. It asks nothing; the final report names every stored place. **Never store a secret, a token or a private address**: a stored version cannot be taken back. Without an archive the report says `archive: none`; one that fails costs one line, never the run.
+
 #### Report the run's token spend
 
-After the build completes, invoke **`measure-token-spend`** (from `terylon-core`, loaded by name) for the current session and write its report to `docs/terylon/monitoring/<session>-tokens.md`, surfacing the per-tier summary in one line. It reads the run's transcripts **off-context**, so the report costs almost nothing to produce. This is the monitoring that lets the next change be judged against a number rather than an impression — the point of aiming the pipeline's spend in the first place. It runs under `--auto` too; there is nothing to consent to, since it only reads.
+After the build completes, invoke **`measure-token-spend`** (from `terylon-core`, loaded by name) for the current session and write its report to `docs/terylon/monitoring/<session>-tokens.md`, surfacing the per-tier summary in one line. It reads the run's transcripts **off-context**, so it costs almost nothing, and it lets the next change be judged against a number. It runs under `--auto` too; there is nothing to consent to, since it only reads.
 
 #### Offering the deeper review
 

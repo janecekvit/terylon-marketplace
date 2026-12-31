@@ -382,8 +382,9 @@ The second is the one that erodes. A transport gains one platform-specific line 
 | every transport, `pr-reviewer` | `forge-ops` | **an adapter** | **the port exception** — the adapter declares forge, not the reverse |
 | `develop`, `planner`, `developer` | `forge-ops` | **an adapter** | **the port exception** — enabled by the consumer, never declared |
 | `create-user-story`, `create-feature` | `forge-ops` | **an adapter** | **the port exception** |
+| `develop` | `archive:task-documents` | **outside the marketplace** | nothing, on purpose: loaded only where the session has it, and the step works without it — `docs/architecture/an-archive-is-found-by-its-tools.md` |
 
-`terylon-core` loads nothing, and there is no cycle. **Exactly three rows point up**, all of them at `forge-ops`, all of them covered by the port exception above; every other edge points down its dependency chain. **When you add a load, add its row** — the table is how the next placement error gets caught before it ships, and a fourth upward row without an argument beside it is the error.
+`terylon-core` loads nothing, and there is no cycle. **Exactly three rows point up**, all of them at `forge-ops`, all of them covered by the port exception above; every other edge points down its dependency chain, except the one optional load that leaves the marketplace. **When you add a load, add its row** — the table is how the next placement error gets caught before it ships, and a fourth upward row without an argument beside it is the error.
 
 ### Dispatch chain
 

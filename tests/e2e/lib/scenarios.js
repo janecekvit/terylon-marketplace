@@ -157,7 +157,9 @@ function headlessTurn(context, scenario, turn, options)
         ? "http://127.0.0.1:9/mcp"
         : `${context.mcpBase}/ado/mcp?state=${encodeURIComponent(scenario.files.adoState)}&log=${encodeURIComponent(scenario.files.adoLog)}`;
 
-    fileSystem.writeFileSync(mcpConfig, JSON.stringify({ mcpServers: { ado: { type: "http", url: adoUrl } } }));
+    const mcpServers = { ado: { type: "http", url: adoUrl }, ...options.mcpServers };
+
+    fileSystem.writeFileSync(mcpConfig, JSON.stringify({ mcpServers }));
 
     const outcome = runHeadless(
     {
@@ -176,12 +178,12 @@ function headlessTurn(context, scenario, turn, options)
         },
     });
 
-    const foreignServers = outcome.init === null ? [] : (outcome.init.mcp_servers || []).filter((server) => server.name !== "ado" && !server.name.startsWith("plugin:terylon-"));
+    const foreignServers = outcome.init === null ? [] : (outcome.init.mcp_servers || []).filter((server) => mcpServers[server.name] === undefined && !server.name.startsWith("plugin:terylon-"));
 
     const leaked = outcome.timeline.filter((entry) => entry.kind === "tool" && JSON.stringify(entry.input || {}).includes(operatorPluginDirectory()));
 
     context.check(scenario.stage, `${scenario.name}: turn ${turn} reads none of the operator's own installed plugins`, leaked.length === 0, leaked.map((entry) => `${entry.name} ${JSON.stringify(entry.input).slice(0, 120)}`).join(" | "));
-    context.check(scenario.stage, `${scenario.name}: turn ${turn} sees no MCP server but the marketplace's own`, foreignServers.length === 0, foreignServers.map((server) => server.name).join(", "));
+    context.check(scenario.stage, `${scenario.name}: turn ${turn} sees no MCP server but the ones it was given`, foreignServers.length === 0, foreignServers.map((server) => server.name).join(", "));
 
     context.recordRun(
     {
@@ -536,4 +538,4 @@ function githubOnlyStage(context)
     }
 }
 
-module.exports = { authorStage, githubOnlyStage, AUTHOR_SCENARIOS, GITHUB_ONLY_SCENARIOS };
+module.exports = { authorStage, githubOnlyStage, AUTHOR_SCENARIOS, GITHUB_ONLY_SCENARIOS, createScenario, headlessTurn, pluginDirectories, readJson, readJsonLines, git };

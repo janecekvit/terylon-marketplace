@@ -171,13 +171,13 @@ function readInventory({ configDirectory, cwd, env, debugFile, transcript })
 }
 
 // One headless turn. `resume` continues an earlier session, which is how a run answers "push".
-function runHeadless({ prompt, cwd, env, pluginDirectories, mcpConfig, model, budget, resume, agent, transcript })
+function runHeadless({ prompt, cwd, env, pluginDirectories, mcpConfig, model, budget, resume, agent, allowedTools = [], transcript })
 {
     const argumentList = ["-p", prompt, "--output-format", "stream-json", "--verbose",
         "--model", model,
         "--setting-sources", "project",
         "--permission-mode", "dontAsk",
-        "--allowedTools", ...HEADLESS_ALLOWED_TOOLS,
+        "--allowedTools", ...HEADLESS_ALLOWED_TOOLS, ...allowedTools,
         "--max-budget-usd", String(budget)];
 
     // The operator's own installed plugins are not under test and may be older versions. A run that
