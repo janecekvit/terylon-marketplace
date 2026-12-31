@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 //
-// mcp-http-stub — the end-to-end harness's stand-ins for the two remote MCP servers the
-// marketplace's plugins talk to, over Streamable HTTP on 127.0.0.1 (#332):
+// mcp-http-stub — the end-to-end harness's stand-in for the remote MCP server the marketplace's
+// plugins talk to, over Streamable HTTP on 127.0.0.1:
 //
 //   POST /ado/mcp?state=<file>&log=<file>   Microsoft's remote Azure DevOps server: the work-item
 //                                           tools of its surface under the same names, a small item
 //                                           store, and every tools/call appended to the log
-//   POST /terylon/mcp                       Terylon's /mcp: it answers initialize and lists nothing
 //
 // It refuses a tools/call without `orgName`, as the remote server does: the server is addressed at
 // its root, so a recipe that stops passing the organisation turns the harness red instead of reaching
@@ -511,36 +510,10 @@ function answerAdo(message)
     return { jsonrpc: "2.0", id: message.id, error: { code: -32601, message: `Method not found: ${message.method}` } };
 }
 
-// Terylon's /mcp, as far as an install needs it: it connects, and offers nothing.
-function answerTerylon(message)
-{
-    if (message.id === undefined)
-    {
-        return null;
-    }
-
-    if (message.method === "initialize")
-    {
-        return { jsonrpc: "2.0", id: message.id, result: { protocolVersion: (message.params && message.params.protocolVersion) || "2025-06-18", capabilities: { tools: {}, prompts: {} }, serverInfo: { name: "terylon (e2e stub)", version: "0" } } };
-    }
-
-    if (message.method === "tools/list")
-    {
-        return { jsonrpc: "2.0", id: message.id, result: { tools: [] } };
-    }
-
-    if (message.method === "prompts/list")
-    {
-        return { jsonrpc: "2.0", id: message.id, result: { prompts: [] } };
-    }
-
-    return { jsonrpc: "2.0", id: message.id, result: {} };
-}
-
 const server = http.createServer((request, response) =>
 {
     const address = new URL(request.url, "http://127.0.0.1");
-    const answer = address.pathname === "/ado/mcp" ? answerAdo : address.pathname === "/terylon/mcp" ? answerTerylon : null;
+    const answer = address.pathname === "/ado/mcp" ? answerAdo : null;
 
     if (answer === null)
     {

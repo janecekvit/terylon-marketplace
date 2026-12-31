@@ -1,8 +1,5 @@
 // Nothing published names the owner's host, tailnet or forge organisation: every tracked file under plugins/
-// and docs/ is checked (#32). The repository is public, so a name here is a name on the internet.
-//
-// The terylon-os plugin has its own copy of this check in tests/terylon-os/terylon-os-plugin.test.js; this one
-// covers the rest of what is published, which is where the names were found.
+// and docs/ is checked. The repository is public, so a name here is a name on the internet.
 "use strict";
 
 const test = require("node:test");

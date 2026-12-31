@@ -1,6 +1,6 @@
 # Migrating from the plugins that no longer exist
 
-Two plugins were removed and their contents redistributed, a third was removed outright, and one skill moved between plugins. If a repository still enables `terylon-devops@terylon`, `terylon-metrics@terylon` or `terylon-pane@terylon`, this is what to change and what changes underneath. The Azure DevOps server under `terylon-ado` changed as well (#332), and has a section of its own below.
+Two plugins were removed and their contents redistributed, two more were removed outright, and one skill moved between plugins. If a repository still enables `terylon-devops@terylon`, `terylon-metrics@terylon`, `terylon-pane@terylon` or `terylon-os@terylon`, this is what to change and what changes underneath. The Azure DevOps server under `terylon-ado` changed as well (#332), and has a section of its own below.
 
 ## The three moves at a glance
 
@@ -43,13 +43,39 @@ The plugin was split because it mixed two kinds of thing: transports, which are 
 
 ## `terylon-pane` was removed
 
-The Desktop pane, its band, its status line and `/terylon-cockpit` are gone, with nothing in their place. `terylon-os`, the `/mcp` server and its skills, stays and works as before.
+The Desktop pane, its band, its status line and `/terylon-cockpit` are gone, with nothing in their place.
 
 | What you had | What to do |
 |---|---|
-| `"terylon-pane@terylon": true` in `enabledPlugins`, or the plugin installed with `/plugin install` | remove the key, or run `/plugin uninstall terylon-pane@terylon`; keep `"terylon-os@terylon": true` if you use Terylon's tools and skills |
+| `"terylon-pane@terylon": true` in `enabledPlugins`, or the plugin installed with `/plugin install` | remove the key, or run `/plugin uninstall terylon-pane@terylon` |
 | `TERYLON_PANE_TEST_MODE`, `TERYLON_PANE_SIGNALS`, `TERYLON_PANE_PROOFS` or `TERYLON_PANE_STATUS` in your `env` | remove them; nothing reads them |
-| the pane's allow rules, `mcp__plugin_terylon-os_terylon__<tool>`, in your `permissions.allow` | keep them or remove them: without the pane they only let Claude call those tools without asking |
+| the pane's allow rules, `mcp__plugin_terylon-os_terylon__<tool>`, in your `permissions.allow` | remove them: they match nothing, since [`terylon-os` is gone too](#terylon-os-was-removed) |
+
+## `terylon-os` was removed
+
+The client of Terylon is gone, with nothing in its place: Terylon, the system its `/mcp` server and its seven skills talked to, was shut down, so there is nothing left for them to reach. No other plugin here used it.
+
+| What you had | What to do |
+|---|---|
+| the plugin installed with `/plugin install` | `/plugin uninstall terylon-os@terylon` |
+| `"terylon-os@terylon": true` in a repository's committed `.claude/settings.json` | remove the key and commit, or run `claude plugin uninstall terylon-os@terylon --scope project` there, which removes it for you; without `--scope project` the command refuses |
+| `TERYLON_URL` in your `env` | remove it; nothing reads it |
+| allow rules `mcp__plugin_terylon-os_terylon__<tool>` in your `permissions.allow` | remove them; they match nothing |
+
+**What you see until then** (measured 2026-12-31 on Claude Code 2.1.358, in a scratch configuration that installed the plugins before the removal and then updated):
+
+```
+claude plugin marketplace update terylon      ──▶  succeeds, and says nothing about terylon-os
+claude plugin list                            ──▶  terylon-os@terylon   ✘ failed to load
+                                                   Error: Plugin terylon-os not found in marketplace terylon
+claude plugin update terylon-os@terylon       ──▶  ✘ Failed to update … Plugin "terylon-os" not found
+the next session                              ──▶  starts; no terylon-os skill, no terylon server
+claude plugin uninstall terylon-os@terylon    ──▶  ✔ Successfully uninstalled; the error is gone
+```
+
+**Until you refresh the marketplace, nothing changes**: the installed copy keeps loading, its skills are offered, and its server fails to connect. On a machine that never had the plugin, a key left in a repository's settings is skipped with no message.
+
+**`terylon-core` lost the hook that served it.** `prompt-knowledge-search.js`, which pointed a session at Terylon's knowledge tools, is gone from `terylon-core@1.12.0`; it printed nothing in a session without `TERYLON_URL`, so most sessions notice no difference. With the variable still set, the older version goes on telling sessions to use tools that no longer exist, and stops a session that had a failed call once to ask for a note; the new one does neither. The spend hook is unchanged. Update with `claude plugin update terylon-core@terylon` and restart: the old version stays on disk meanwhile, so a session already running keeps the hooks it started with.
 
 ## `write-plan` and `run-build-loop` moved to `terylon-dev`
 
@@ -96,8 +122,9 @@ Until #332 `terylon-ado` launched the local `@azure-devops/mcp` server from its 
 
 | File | Role |
 |---|---|
-| `.claude-plugin/marketplace.json` | `plugins[]` — the published set; `terylon-devops` and `terylon-metrics` are absent from it |
+| `.claude-plugin/marketplace.json` | `plugins[]` — the published set; `terylon-devops`, `terylon-metrics`, `terylon-pane` and `terylon-os` are absent from it |
 | `plugins/terylon-core/.claude-plugin/plugin.json` | the root manifest — successor to `terylon-metrics`, no `dependencies` key |
+| `plugins/terylon-core/hooks/hooks.json` | the one hook the root registers, `SubagentStop` |
 | `plugins/terylon-ado/skills/connect/SKILL.md` | `connect` — registers the `ado` server the adapter's skills call, and the variables it needs |
 | `plugins/terylon-ado/README.md` | the *Migrating from the local server* note, and the measurement that keeps the server out of a `.mcp.json` |
 | `plugins/terylon-dev/skills/write-plan/SKILL.md` | `write-plan` — in its current home |

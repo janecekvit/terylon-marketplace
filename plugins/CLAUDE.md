@@ -34,7 +34,6 @@ plugins/terylon-<role>/
 ## Naming
 
 - Every plugin slug is `terylon-<role>` — lowercase, kebab-case, role is a short noun (no `-engineer` / `-developer` suffix).
-- **`terylon-os` is the product's own plugin**: not a role on a team but Terylon itself, the agentic OS extension — its `/mcp` server and the skills that mirror the server's prompts. It is not named `terylon`, because `terylon@terylon` would collide with the marketplace's name.
 - The `terylon-` prefix is intentionally redundant with the `@terylon` marketplace suffix. Reason: Claude Code's slash-command autocomplete filters by the per-plugin slug shown in the tag column. Putting `terylon` into every slug means a user can type `/terylon` and see every command from every Terylon-marketplace plugin in one filtered list, without having to remember per-role slugs.
 - Slug must match the directory name AND the `name` field in `plugin.json` AND the `name` in the corresponding entry of `marketplace.json`.
 
@@ -154,8 +153,8 @@ Microsoft's remote Azure DevOps MCP server), the skill must:
 
 **Plugin-level `.mcp.json`:** for a fixed-config server, prefer dropping a `.mcp.json` at
 the plugin root over per-skill `Prerequisites` snippets — consumers get the server
-automatically when they enable the plugin. See `plugins/terylon-os/.mcp.json` for the canonical
-example: one HTTP server, its URL from a variable, no `oauth` block.
+automatically when they enable the plugin. No plugin here ships one today; the shape is one server
+under `mcpServers`, `"type": "http"`, its `url` from a variable (`${CONTOSO_URL}/mcp`), no `oauth` block.
 
 **The exception: a server that needs per-person OAuth client configuration is registered at
 the user scope by a script, not shipped in a `.mcp.json`.** Inside a plugin `.mcp.json`'s
@@ -168,8 +167,8 @@ Claude Code before keeping the exception.
 
 **A server belongs to the plugin whose boundary it matches, not to the plugin whose skills call it.** The `ado` server's registration sits in `terylon-ado` rather than in the port that uses it, because a GitHub repository enabling the port must not start it. When a server would install for consumers who cannot authenticate to it, that server marks a plugin boundary.
 
-- **Desktop declines an MCP elicitation form without showing it.** Symptom: a server's gate form came back `Refused: You declined…` and no form appeared. A skill must not rely on an elicitation being shown in Desktop; a decision it needs goes through a page of the server's own, as `merge-gate`'s link to Terylon's console does.
-- **A running session does not reconnect a plugin's MCP server after its network returns.** Symptom: the server stays unreachable after the tailnet is back, and `/reload-plugins` answers *Plugin MCP server changes take effect in your next session*. Restart Desktop.
+- **Desktop declines an MCP elicitation form without showing it.** Symptom: a server's gate form came back `Refused: You declined…` and no form appeared. A skill must not rely on an elicitation being shown in Desktop; a decision it needs goes through a page of the server's own, which the skill links to.
+- **A running session does not reconnect a plugin's MCP server after its network returns.** Symptom: the server stays unreachable after the network is back, and `/reload-plugins` answers *Plugin MCP server changes take effect in your next session*. Restart Desktop.
 
 ### Footer for posted comments
 
@@ -275,8 +274,6 @@ terylon-core (root — no dependencies)
                   ├── terylon-product  [terylon-forge]
                   ├── terylon-dev      [terylon-git, terylon-forge, terylon-core]
                   └── terylon-test     [terylon-forge, terylon-core]
-
-terylon-os (no dependencies)                       Terylon itself: /mcp + a skill per prompt + lead
 ```
 
 | Slug | Audience | Dependencies |
@@ -289,7 +286,6 @@ terylon-os (no dependencies)                       Terylon itself: /mcp + a skil
 | `terylon-product` | product owner / PM | `terylon-forge` |
 | `terylon-dev` | developers | `terylon-git`, `terylon-forge`, `terylon-core` |
 | `terylon-test` | anyone holding a checklist that decides something | `terylon-forge`, `terylon-core` |
-| `terylon-os` | the owner of a Terylon — its `/mcp` server, the skills mirroring its prompts, and `lead` for the chat that leads it | none |
 
 `terylon-product` reaches everything below it transitively. `terylon-dev` and `terylon-test` declare `terylon-core` **directly** as well: both load `measure-token-spend` whether or not git or a forge is in play, and `terylon-dev` additionally declares `terylon-git`, because `leader` dispatches `code-reviewer` whether or not a forge is.
 
@@ -346,9 +342,8 @@ So the **dependency** edge still points down; only the **load** points up. Three
 | `terylon-product` | `create-user-story`, `create-feature` | — |
 | `terylon-dev` | `develop`, `brainstorm`, `write-plan`, `run-build-loop`, `background-run` | `leader`, `planner`, `developer`, `debugger`, `refactorer`, `security-reviewer`, `performance-reviewer`, `architecture-reviewer`, `edge-case-reviewer` |
 | `terylon-test` | `test`, `verify-test-plan`, `run-build-and-tests`, `run-ui-flows` | `tester` |
-| `terylon-os` | `briefing`, `add-goal`, `review-plan`, `show-story`, `merge-gate`, `hand-over`, `lead` | — |
 
-`terylon-core` also ships the `SubagentStop` hook that records per-agent spend continuously, the `SessionStart`, `PostToolUseFailure`, `PostToolUse` and `Stop` hook `prompt-knowledge-search.js` that points a session with Terylon's knowledge tools at its knowledge base, asks one that hit obstacles and proposed nothing for a note once at its end, and stays silent everywhere else, plus `shared/oet.js`, `shared/weights.json` and `shared/transcript.js`. The last is the one place that reads a transcript's usage: the hook and `measure-token-spend` both call it, so neither can drift on how a response's repeated records are collapsed.
+`terylon-core` also ships the `SubagentStop` hook that records per-agent spend continuously, plus `shared/oet.js`, `shared/weights.json` and `shared/transcript.js`. The last is the one place that reads a transcript's usage: the hook and `measure-token-spend` both call it, so neither can drift on how a response's repeated records are collapsed.
 
 `background-run` is the one component in `terylon-dev` that the pipeline never calls. It exercises git and the `claude --bg` CLI, so the *exercises* test alone would allow it in `terylon-git` — and that is exactly the failure mode the placement rule warns about, because `terylon-git` is a dependency of everything and would install it for every consumer. Its only audience is the operator driving this plugin, so it lives beside them. Being unreachable from `develop` is not evidence of a misplacement; it is a skill the operator invokes, not a persona the loop dispatches.
 

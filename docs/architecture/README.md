@@ -12,7 +12,6 @@ The structure of the marketplace, drawn as Mermaid flowcharts with the ELK layou
 |---|---|---|
 | The plugins | every plugin and the dependencies its manifest declares, and the two keys a consumer enables | [the root `README.md`, under *Architecture*](../../README.md#architecture) — the one copy, read where a consumer lands |
 | [The forge port](#the-forge-port) | the forge port: its operation catalog, `resolve-forge`, and the two adapters that implement it | here |
-| [terylon-os](#terylon-os) | a session reaching Terylon's Agentic OS through `terylon-os`, and merge, the one gate, which stays in the console | here |
 
 ### The forge port
 
@@ -102,63 +101,6 @@ authenticated by gh auth login`"]:::external
     linkStyle default stroke:#8B949E
 ```
 
-### terylon-os
-
-```mermaid
-flowchart TD
-%%{init: {"layout": "elk", "flowchart": {"padding": 16}}}%%
-%% terylon-os: how a session reaches Terylon's Agentic OS, and why merge, the one gate, stays in
-%% the console.
-%% The source of truth is this block: edit it here; nothing is generated from it.
-%% Why every surface goes through the one /mcp: one-source-of-truth-reached-from-two-places.md.
-    %% One colour per kind, the palette of .claude/rules/markdown.md: Terylon's own plugin (purple),
-    %% Agentic OS (blue), the gate (red), the phone (grey); the owner takes the theme's.
-    %% No theme is set, so GitHub draws the block in its light or dark theme.
-    classDef terylon fill:#7E22CE,stroke:#6B21A8,color:#FFFFFF
-    classDef service fill:#2563EB,stroke:#1E40AF,color:#FFFFFF
-    classDef gate fill:#B91C1C,stroke:#991B1B,color:#FFFFFF
-    classDef external fill:#4B5563,stroke:#374151,color:#FFFFFF
-
-    subgraph session ["Claude Desktop or Claude Code: a local session on the PC"]
-        subgraph os ["terylon-os plugin: no dependencies"]
-            %% The variable is drawn as written: Mermaid substitutes nothing inside a label.
-            server["server terylon at ${TERYLON_URL}/mcp"]:::terylon
-            skills["`one skill per prompt it serves
-briefing, hand-over, merge-gate,
-add-goal, review-plan, show-story;
-and lead, the plugin's own`"]:::terylon
-        end
-    end
-
-    phone["`The phone, through Remote Control
-terylon-os on an always-on box`"]:::external
-
-    subgraph terylon ["Terylon's Agentic OS: the only source of truth"]
-        mcp["`/mcp
-the caller's tailnet identity; no header, no token`"]:::service
-        leader["`leader, goals, plans, stories,
-bell, memory`"]:::service
-        console["`the console: the one gate
-merge, the owner's, on the green commit`"]:::gate
-    end
-
-    %% No class: the theme colours the owner, so it stays readable in light and dark mode alike.
-    person(["the owner"])
-
-    skills --> server
-    server -->|"over the tailnet"| mcp
-    skills -.->|"merge is a link, never a tool"| console
-    phone -->|"the same /mcp"| mcp
-    mcp --> leader
-    person -->|"confirms every merge"| console
-
-    %% The session is the large area, so its fill is the fainter 14.
-    style session fill:#8B949E14,stroke:#8B949E,color:#717B87,stroke-dasharray:3 3
-    style os fill:#7E22CE1A,stroke:#7E22CE,color:#9C4CE2,stroke-dasharray:3 3
-    style terylon fill:#2563EB1A,stroke:#2563EB,color:#3770ED,stroke-dasharray:3 3
-    linkStyle default stroke:#8B949E
-```
-
 ## Articles
 
 | Article | Records |
@@ -166,7 +108,7 @@ merge, the owner's, on the green commit`"]:::gate
 | [port-and-adapter-split](./port-and-adapter-split.md) | why `terylon-devops` broke into a port and two adapters, and why the port declares no adapter |
 | [spend-measured-on-output-tokens](./spend-measured-on-output-tokens.md) | why a run's cost is measured from its own transcripts, weighted, rather than from the harness's figures |
 | [superpowers-left-the-dependency-set](./superpowers-left-the-dependency-set.md) | why a dependency on a foreign marketplace was removed, and what replaced its six skills |
-| [one-source-of-truth-reached-from-two-places](./one-source-of-truth-reached-from-two-places.md) | why Agentic OS on the owner's host is the only source of truth, reached through one `/mcp` from the PC and from the phone through Remote Control; the pane it describes was removed |
+| [one-source-of-truth-reached-from-two-places](./one-source-of-truth-reached-from-two-places.md) | why Agentic OS on the owner's host is the only source of truth, reached through one `/mcp` from the PC and from the phone through Remote Control; superseded: `terylon-os` and the pane it describes were both removed |
 | [diagrams-are-mermaid-blocks](./diagrams-are-mermaid-blocks.md) | why a diagram is a Mermaid block that opens with its keyword and asks for ELK by an init directive, and what D2 and front matter cost before it |
 | [every-rule-has-one-owner](./every-rule-has-one-owner.md) | why a rule is stated once and pointed at everywhere else, what the first sweep found, and why nothing but review enforces it yet |
 
