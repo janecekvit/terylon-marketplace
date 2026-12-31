@@ -41,7 +41,7 @@ Each operation below maps to a recipe in `references/forge-ops.md`. The referenc
 | `list-thread-comments` | `repo_pull_request_thread(action="list_comments")` | address-pr-comments | Read a thread's comments. |
 | `post-pr-thread` | `repo_pull_request_thread_write(action="create")` | review-pr, pr-reviewer | Create an inline or PR-wide thread (one op keyed on `filePath` presence). |
 | `reply-to-thread` | `repo_pull_request_thread_write(action="reply")` | address-pr-comments | Reply to an existing thread; does NOT change status. |
-| `update-thread-status` | `repo_pull_request_thread_write(action="update_status")` | *(none — exposed for completeness)* | Change a thread's status. Policy-guarded: never auto-resolve to `2` (fixed). |
+| `update-thread-status` | `repo_pull_request_thread_write(action="update_status")` | *(none — exposed for completeness)* | Change a thread's status. Policy-guarded: never auto-resolve to `Fixed`. |
 | `update-pr-description` | `repo_pull_request_write(action="update")` | write-pr-description | Overwrite the PR description field (**≤4000 chars, counted over the whole field**); Claude-region locate-or-append stays caller-side. |
 | `fetch-work-item` | `wit_work_item(action="get")` | create-user-story, create-feature | Fetch a work item with `expand="relations"` and report it in the work-item keys (`type`, `title`, `description`, `acceptanceCriteria`, `parent`, `children`, `planning`, …); HTML fields pass as-is. |
 | `build-pr-diff` | — (git) | review-pr, write-pr-description, pr-reviewer | Build the local PR diff. TWO flag profiles — never `git diff HEAD`. |
@@ -51,7 +51,10 @@ Each operation below maps to a recipe in `references/forge-ops.md`. The referenc
 | `attach-work-item-file` | `wit_work_item_attachment_upload`, `wit_work_item_attachment_link` | create-feature | Upload a file and attach it to a work item as an `AttachedFile` relation, verified by reading the item's relations back. A re-run adds a second attachment beside the first. |
 | `create-pull-request` | `repo_pull_request_write(action="create")` | create-pr, develop (terylon-dev) | Create a PR (source→target); can associate work items at creation via `workItems` (space-separated IDs). |
 | `check-preconditions` | — (env + git) | create-pr | Verify the adapter can be used at all **before** any other call. |
-| `list-pull-requests` | `repo_pull_request(action="list")` | create-pr | List a branch's pull requests, filtered by source ref and status. Returns the normalised `isOpen` / `isDraft` / `author`; the raw numeric status stays here. |
+| `list-pull-requests` | `repo_pull_request(action="list")` | create-pr | List a branch's pull requests, filtered by source ref and status. Returns the normalised `isOpen` / `isDraft` / `author`; the raw status stays here. |
+| `list-review-requests` | `repo_pull_request(action="list")` | pick-next-task | The open pull requests of this repository waiting for the person's vote. |
+| `list-my-pull-requests` | `repo_pull_request(action="list" \| "get" \| "list_policy_evaluations")`, `repo_pull_request_thread(action="list")` | pick-next-task | The person's own open pull requests, each with conflicts, checks, review and unresolved threads. |
+| `list-my-work-items` | `wit_work_item(action="my" \| "get_batch")`, `repo_pull_request(action="list")` | pick-next-task | The project's open work items assigned to the person, with the open pull requests linked to each. |
 | `resolve-current-user` | — (git config) | address-pr-comments, pr-reviewer | Who the run is acting as, in the form `author` is reported in. |
 | `resolve-identity` | — (the email itself) | create-pr | The remote server has no identity lookup; `update_reviewers` takes an email address as the reviewer id. A display name is asked back as an email. |
 | `add-reviewers` | `repo_pull_request_write(action="update_reviewers")` | create-pr | Add optional reviewers. Cannot make one required. |

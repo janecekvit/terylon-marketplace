@@ -55,6 +55,7 @@ Everyone working through pull requests, on either platform — directly for the 
 - **`update-pr-checklist`** — reads a pull request's test plan out of the description and writes results back into it: the plan rewritten into labelled groups, plus one evidence thread. It checks nothing and holds no `Agent` — a caller supplies the outcome, normally the `tester` agent from `terylon-test`. The last gate before the write is its own: an item is ticked only if the outcome shows it executed, passed, and covered by something bearing on it.
 - **`update-work-item-checklist`** — the sibling of `update-pr-checklist` for a work item's acceptance criteria. Reads the criteria out and writes a tester's results back: the earned ticks annotated **in place** — the author's structure is the contract, so it is not regrouped — and everything else with its reason in a comment. Like its sibling it checks nothing, holds no `Agent`, and ticks only what the outcome shows executed, passed, and covered.
 - **`address-pr-comments`** — apply reviewer comments from your own PR locally.
+- **`pick-next-task`** — what waits on you in this repository: the pull requests waiting for your review, your own open ones with what stops each, and the items assigned to you, in a few lines, then the one next act and the skill that does it. Read-only, and it starts nothing before you choose. It answers a person, whatever their role, so it lives here rather than in `terylon-dev`.
 
 **Agent:**
 
@@ -100,6 +101,7 @@ Per-adapter configuration lives in each adapter's README: `terylon-ado` needs `A
 /terylon-forge:address-pr-comments <PR-URL> [--auto | --dry-run]
 /terylon-forge:update-pr-checklist <PR-URL> [--results=<path>] [--dry-run | --auto]
 /terylon-forge:update-work-item-checklist <item-URL-or-id> [--results=<path>] [--dry-run | --auto]
+/terylon-forge:pick-next-task
 ```
 
 The two `update-*-checklist` skills are the transport half of the verification pipeline in `terylon-test`; the `tester` agent normally drives them, but each carries its own slash command.

@@ -483,6 +483,116 @@ gh pr list --repo "$OWNER/$REPO" --head "$BRANCH" --state all \
 
 **The output is normalised and the raw `state` never leaves this file.** Report each pull request with the same keys `eligibility-check` returns — `isOpen` from `state == "OPEN"`, `isDraft` from `isDraft`, `author` from `author.login`. A caller forced to know that one forge words what the other numbers is reading a raw platform field, which is exactly what the normalised verdict exists to prevent.
 
+### `list-review-requests`
+
+- **In:** `owner`, `repo`. **Out:** `{ total, entries }` — the open pull requests of this repository somebody asked the signed-in person, or a team of theirs, to review, oldest first. A request leaves the list once the review is submitted.
+
+| Key | Meaning | From, here |
+|---|---|---|
+| `id` | the pull request's number | `number` |
+| `title` | plain text, written by its author | `title` |
+| `url` | the web URL | `url` |
+| `author` | who opened it, in the form `eligibility-check` reports `author` | `author.login` |
+| `isAuthorBot` | boolean — an app opened it, not a person | `author.__typename == "Bot"` |
+| `isDraft` | boolean | `isDraft` |
+| `createdAt` | when it was opened | `createdAt` |
+
+```bash
+gh api graphql -f search="repo:$OWNER/$REPO is:pr is:open review-requested:@me -author:@me" -f query='
+  query($search:String!){
+    search(query:$search,type:ISSUE,first:50){
+      issueCount
+      nodes{ ... on PullRequest{ number title url isDraft createdAt author{ login __typename } } }
+    }}' --jq '.data.search | {
+      total: .issueCount,
+      entries: ([.nodes[] | {
+        id: .number, title, url, author: .author.login, isAuthorBot: (.author.__typename == "Bot"), isDraft, createdAt
+      }] | sort_by(.createdAt))
+    }'
+```
+
+**A search, not a filtered `gh pr list`:** `@me` is resolved by the server, so no login is compared here, and one call answers. `entries` holds at most 50; `total` says how many there are.
+
+### `list-my-pull-requests`
+
+- **In:** `owner`, `repo`. **Out:** `{ total, entries }` — the signed-in person's own open pull requests in this repository, most recently updated first, each with the states that decide whether it can be merged.
+
+| Key | Meaning | From, here |
+|---|---|---|
+| `id` | the pull request's number | `number` |
+| `title` | plain text | `title` |
+| `url` | the web URL | `url` |
+| `isDraft` | boolean | `isDraft` |
+| `hasConflicts` | boolean, or `null` when the forge has not computed it | `mergeable`; `UNKNOWN` is `null` |
+| `checks` | `passing`, `failing`, `pending`, `none` or `unknown` | the head commit's `statusCheckRollup.state`; no rollup is `none` |
+| `review` | `approved`, `changes-requested`, `required` or `none` | `reviewDecision`; empty is `none` |
+| `unresolvedThreads` | a count | the review threads with `isResolved` false, of the first 100 |
+| `openChecklistItems` | a count of `- [ ]` boxes in the description | `body` |
+| `isBlocked` | boolean, or `null` when unknown — a rule of the target branch refuses the merge | `mergeStateStatus`: `BLOCKED` and `BEHIND` are `true`, `UNKNOWN` or a word not listed here is `null` |
+
+```bash
+gh api graphql -f search="repo:$OWNER/$REPO is:pr is:open author:@me sort:updated-desc" -f query='
+  query($search:String!){
+    search(query:$search,type:ISSUE,first:50){
+      issueCount
+      nodes{ ... on PullRequest{
+        number title url isDraft body mergeable mergeStateStatus reviewDecision
+        commits(last:1){ nodes{ commit{ statusCheckRollup{ state } } } }
+        reviewThreads(first:100){ nodes{ isResolved } }
+      } }
+    }}' --jq '.data.search | {
+      total: .issueCount,
+      entries: [.nodes[] | {
+        id: .number, title, url, isDraft,
+        hasConflicts: ({"CONFLICTING": true, "MERGEABLE": false}[.mergeable // ""]),
+        checks: (.commits.nodes[0].commit.statusCheckRollup.state as $state
+          | if $state == null then "none" else ({"SUCCESS": "passing", "FAILURE": "failing", "ERROR": "failing", "PENDING": "pending", "EXPECTED": "pending"}[$state] // "unknown") end),
+        review: ({"APPROVED": "approved", "CHANGES_REQUESTED": "changes-requested", "REVIEW_REQUIRED": "required"}[.reviewDecision // ""] // "none"),
+        unresolvedThreads: ([.reviewThreads.nodes[] | select(.isResolved | not)] | length),
+        openChecklistItems: ([.body | split("\n")[] | select(test("^\\s*[-*] \\[ \\]"))] | length),
+        isBlocked: ({"BLOCKED": true, "BEHIND": true, "CLEAN": false, "DIRTY": false, "DRAFT": false, "HAS_HOOKS": false, "UNSTABLE": false}[.mergeStateStatus // ""])
+      }]
+    }'
+```
+
+- **GraphQL, because `gh pr list --json` has no review threads**, and one query for the list beats a call per pull request.
+- **`hasConflicts` is `null` right after a push**: GitHub computes it on demand, and this read asks for it. Read once more after a few seconds; still `null`, report it as unknown.
+- **`null` and `unknown` are never a pass.** A caller that treats them as one calls a pull request ready that nobody has checked.
+
+### `list-my-work-items`
+
+- **In:** `owner`, `repo`. **Out:** `{ total, entries }` — the open issues of this repository assigned to the signed-in person, most recently updated first.
+
+| Key | Meaning | From, here |
+|---|---|---|
+| `id` | the issue's number | `number` |
+| `title` | plain text | `title` |
+| `url` | the web URL | `url` |
+| `updatedAt` | when it last changed | `updatedAt` |
+| `openPullRequests` | the numbers of the open pull requests that would close it, anybody's | `closedByPullRequestsReferences`, those whose `state` is `OPEN` |
+
+```bash
+gh api graphql -f search="repo:$OWNER/$REPO is:issue is:open assignee:@me sort:updated-desc" -f query='
+  query($search:String!){
+    search(query:$search,type:ISSUE,first:50){
+      issueCount
+      nodes{ ... on Issue{
+        number title url updatedAt
+        closedByPullRequestsReferences(first:20){ nodes{ number state } }
+      } }
+    }}' --jq '.data.search | {
+      total: .issueCount,
+      entries: [.nodes[] | {
+        id: .number, title, url, updatedAt,
+        openPullRequests: [.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN") | .number]
+      }]
+    }'
+```
+
+**A pull request that only mentions the issue is not in `openPullRequests`**, the distinction `link-work-item-to-pull-request` makes.
+
+**All three confirmed live on 2026-12-31**, read-only, with `gh` 2.92.0 against three repositories: review requests from a bot, own pull requests with passing and pending checks. No assigned issue existed there, so `list-my-work-items` answered empty; its link to an open pull request was read on one issue directly.
+
 ### Referring to a pull request or an issue in posted text
 
 One sequence numbers both here, so `#<n>` is unambiguous **within a repository** and needs no second sigil — that is the asymmetry against the other side, which numbers them separately and needs one.

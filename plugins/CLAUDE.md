@@ -338,7 +338,7 @@ So the **dependency** edge still points down; only the **load** points up. Three
 |---|---|---|
 | `terylon-core` | `delegate-to-repo-agents`, `measure-token-spend` | — |
 | `terylon-git` | `create-workspace`, `code-review`, `finish-branch` | `code-reviewer` |
-| `terylon-forge` | `resolve-forge`, `create-pr`, `review-pr`, `write-pr-description`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist` | `pr-reviewer` |
+| `terylon-forge` | `resolve-forge`, `create-pr`, `review-pr`, `write-pr-description`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist`, `pick-next-task` | `pr-reviewer` |
 | `terylon-ado` | `forge-ops` (the ADO body), `connect`, `check-access` | — |
 | `terylon-github` | `forge-ops` (the GitHub body) | — |
 | `terylon-product` | `create-user-story`, `create-feature` | — |
@@ -348,6 +348,8 @@ So the **dependency** edge still points down; only the **load** points up. Three
 `terylon-core` also ships the `SubagentStop` hook that records per-agent spend continuously, plus `shared/oet.js`, `shared/weights.json` and `shared/transcript.js`. The last is the one place that reads a transcript's usage: the hook and `measure-token-spend` both call it, so neither can drift on how a response's repeated records are collapsed.
 
 `background-run` is the one component in `terylon-dev` that the pipeline never calls. It exercises git and the `claude --bg` CLI, so the *exercises* test alone would allow it in `terylon-git` — and that is exactly the failure mode the placement rule warns about, because `terylon-git` is a dependency of everything and would install it for every consumer. Its only audience is the operator driving this plugin, so it lives beside them. Being unreachable from `develop` is not evidence of a misplacement; it is a skill the operator invokes, not a persona the loop dispatches.
+
+`pick-next-task` names `develop` and `test`, which live in plugins above it, and loads neither: it offers one only when the session lists it and ends its turn there, so the person's answer starts the skill. That is why the load table has no row for it beyond the transports'.
 
 `terylon-ado` also ships `connect`, which registers the `ado` server at the user scope — not a `.mcp.json`, because the server's OAuth client configuration cannot be substituted there (see *External MCP server prerequisites*). `terylon-github` ships no server at all — the `gh` CLI needs none.
 

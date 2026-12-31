@@ -114,7 +114,7 @@ git log --oneline $BASE_SHA..HEAD
 
 Run the `list-pull-requests` operation, filtered to this branch as the source and to every status.
 
-**Key the table below on the normalised `isOpen` it returns, never on a state name.** One forge words the state and the other numbers it, so a row written against *active* matches nothing on the numeric side, every pull request falls through to *None*, and the run opens a second pull request from a branch that already has one.
+**Key the table below on the normalised `isOpen` it returns, never on a state name.** The forges word the state differently, so a row written against *active* matches nothing, every pull request falls through to *None*, and the run opens a second pull request from a branch that already has one.
 
 | Result | Mode |
 |---|---|

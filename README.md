@@ -154,7 +154,7 @@ The plugin graph is drawn here and only here, from every `plugin.json#dependenci
 |---|---|---|---|
 | `terylon-core` | every repository: the conventions every persona shares, and token-spend measurement | `delegate-to-repo-agents`, `measure-token-spend` | — |
 | `terylon-git` | any git repository: worktree isolation and the review engine | `code-review`, `create-workspace`, `finish-branch` | `code-reviewer` |
-| `terylon-forge` | everyone working through pull requests, on either forge | `create-pr`, `write-pr-description`, `review-pr`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist`, `resolve-forge` | `pr-reviewer` |
+| `terylon-forge` | everyone working through pull requests, on either forge | `create-pr`, `write-pr-description`, `review-pr`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist`, `pick-next-task`, `resolve-forge` | `pr-reviewer` |
 | `terylon-ado` | repositories on Azure DevOps, over Microsoft's remote Azure DevOps MCP server | `forge-ops`, `connect`, `check-access` | — |
 | `terylon-github` | repositories on GitHub, over the `gh` CLI; no server | `forge-ops` | — |
 | `terylon-product` | the product owner or PM | `create-user-story`, `create-feature` | — |

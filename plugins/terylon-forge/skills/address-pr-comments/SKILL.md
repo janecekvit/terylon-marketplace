@@ -59,7 +59,7 @@ Skip with a chat message if any of:
 
 Fetch threads using the **list-threads** operation; its arguments are in the adapter's `forge-ops` reference. You make the call.
 
-Then filter the result client-side (this skill's own logic — keep here). **Filter on what `list-threads` declares, never on one forge's raw enum**: a filter written against Azure DevOps status numbers matches nothing on GitHub, so the skill would report "no active threads" on a pull request full of them and exit successfully. A silent no-op is worse than a stop, so where a forge cannot express one of these, say so and **keep** the thread rather than dropping it.
+Then filter the result client-side (this skill's own logic — keep here). **Filter on what `list-threads` declares, never on one forge's raw enum**: a filter written against Azure DevOps' status words matches nothing on GitHub, so the skill would report "no active threads" on a pull request full of them and exit successfully. A silent no-op is worse than a stop, so where a forge cannot express one of these, say so and **keep** the thread rather than dropping it.
 
 - Keep only threads whose **`isResolved`** is false. That is the normalised key `list-threads` returns on **both** forges, not one forge's field name. Where a body cannot determine it — one reports it only over GraphQL, so a cheaper read leaves it unknown — it says unknown rather than `false`, and an unknown thread is **kept**.
 - Drop threads whose **`isSystem`** is true. One body derives it from a comment type and the other never sets it; the transport reads the one key either way.
