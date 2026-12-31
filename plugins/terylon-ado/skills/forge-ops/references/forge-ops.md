@@ -50,7 +50,7 @@ The remote server has **action-based tools**: one tool per resource, an `action`
 | Tool | Actions | Key parameters |
 |---|---|---|
 | `repo_repository` | `get`, `list` | `repositoryNameOrId`, `project` |
-| `repo_pull_request` | `get`, `list`, `list_by_commits`, `get_changes` | `pullRequestId`, `repositoryId`, `project`, `includeWorkItemRefs?`, `includeChangedFiles?`, `status?`, `sourceRefName?` |
+| `repo_pull_request` | `get`, `list`, `list_by_commits`, `get_changes`, `list_policy_evaluations` | `pullRequestId`, `repositoryId`, `project`, `includeWorkItemRefs?`, `includeChangedFiles?`, `status?`, `sourceRefName?`, `createdByMe?`, `iAmReviewer?`, `reviewStatus?` |
 | `repo_pull_request_thread` | `list`, `list_comments` | `repositoryId`, `pullRequestId` (**both required**), `project`, `threadId` (for `list_comments`), `status?` |
 | `wit_work_item` | `get`, `get_batch`, `list_comments`, `my`, `list_revisions`, `list_for_iteration`, `get_type` | see the per-action parameter table below |
 | `wit_query` | `get`, `get_results`, `search`, `list` | `project`, `top?` — a WIQL query is `wit_query_by_wiql`, offered to MCP Insiders only |
@@ -79,6 +79,7 @@ This one is a genuine trap: the work item's id is called something different dep
 | `get` | `id` | `expand` **or** `fields` — never both |
 | `get_batch` | `ids[]` | `fields[]` |
 | `list_comments` | `workItemId` | `top?` |
+| `my` | — | `project` (**required**), `type?` (`assignedtome`), `includeCompleted?`, `top?` |
 | `list_revisions` | `workItemId` | `expand?`, `skip?`, `top?` |
 
 ### Responses omit what they just did
@@ -124,20 +125,20 @@ One subsection per operation: its IN/OUT contract, the tool(s) it uses, and whic
 
 - **In:** PR metadata. **Out:** the **normalised verdict** below, plus the raw flags it was derived from.
 
-**The normalised verdict is what a transport reads. It never reads the raw fields.** Azure DevOps returns `status` as a **number** and GitHub has no `status` key at all, so a transport comparing against `"completed"` matches nothing on either side and passes everything — the gate then fails **open**, which is how a run posts to a pull request somebody already merged.
+**The normalised verdict is what a transport reads. It never reads the raw fields.** Azure DevOps words `status` its own way (`Completed`) and GitHub has no `status` key at all, so a transport comparing against `"completed"` matches nothing on either side and passes everything — the gate then fails **open**, which is how a run posts to a pull request somebody already merged.
 
 | Normalised | Type | Derived here from |
 |---|---|---|
-| `isOpen` | boolean | `status == 1` (active). `2` completed, `3` abandoned |
+| `isOpen` | boolean | `status == "Active"`. `Completed` and `Abandoned` are both not-open |
 | `isDraft` | boolean | `isDraft` |
 | `author` | string | `createdBy.uniqueName` — email-shaped |
 | `sourceBranch` | string | `sourceRefName`, stripped of `refs/heads/` |
 | `targetBranch` | string | `targetRefName`, stripped of `refs/heads/` |
 | `headSha` | string | `lastMergeSourceCommit.commitId` — the commit the diff's `$HEAD` must be |
-| `isMergeable` | boolean | `mergeStatus == 3` (succeeded) |
+| `isMergeable` | boolean | `mergeStatus == "Succeeded"` |
 | `autoMergeAlreadySet` | boolean | `autoCompleteSetBy` present |
 
-**These are numbers, not words** (§6). The one place a word is correct is the `status` **input** of `list-pull-requests`.
+**These are words, capitalised**: `"Active"`, `"Completed"`, `"Abandoned"`, `"Succeeded"` (measured 2026-12-31 on the live server; the REST API behind it numbers them).
 
 **The two branch keys are stripped here, once.** The other body reports the same two keys with nothing to strip.
 
@@ -152,17 +153,17 @@ One subsection per operation: its IN/OUT contract, the tool(s) it uses, and whic
 
 ### `list-threads`
 
-- **In:** `prId`, `repositoryId`, `project`. **Out:** the **normalised thread shape** below. The raw form is `[{ id, status, comments: [{ id, content, commentType, … }] }]` and stays here.
+- **In:** `prId`, `repositoryId`, `project`. **Out:** the **normalised thread shape** below. The raw form is `[{ id, status, comments: [{ id, content, author, … }] }]` and stays here.
 
 **Both bodies return this shape, key for key**, or a transport cannot be written once against them:
 
 | Key | Meaning | From, here |
 |---|---|---|
 | `threadId` | opaque handle for replies and status changes | `id` |
-| `isResolved` | boolean | `status` in `{2 fixed, 4 closed, 6 byDesign}` |
-| `isSystem` | boolean — generated, not written by a person | `comments[0].commentType == 3` |
+| `isResolved` | boolean | `status` in `{Fixed, Closed, ByDesign}` |
+| `isSystem` | boolean — generated, not written by a person | `status == "Unknown"`: the list carries no `commentType`, and the generated threads read `Unknown` (measured 2026-12-31, on two pull requests) |
 | `anchor` | `null` for PR-wide, else `{ path, startLine, endLine }` **inclusive** | `threadContext`, with `rightFileEnd.line - 1` as `endLine` |
-| `comments[]` | `{ commentId, body, author }` | `{ id, content, createdBy.uniqueName }` |
+| `comments[]` | `{ commentId, body, author }` | `{ id, content, author.uniqueName }` |
 
 The `- 1` is load-bearing: this side stores the end one past the last covered line, and reporting it raw makes every consumer edit one line too many.
 
@@ -190,7 +191,7 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** `threadId`, `status`. **Out:** updated thread.
 - **Tools:** `repo_pull_request_thread_write(action="update_status")`. **Consumers:** *(none today — exposed for completeness)*.
-- **Policy-guarded — never auto-resolve to `2` (fixed)** (§6).
+- **Policy-guarded — never auto-resolve to `Fixed`** (§6).
 
 ### `update-pr-description`
 
@@ -327,8 +328,100 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 ### `list-pull-requests`
 
 - **In:** `repositoryId`, `project`, optional `sourceRefName` (full `refs/heads/<branch>`), `status`.
-- **Out:** one entry per matching pull request, each carrying the **same normalised `isOpen` / `isDraft` / `author`** that `eligibility-check` reports, derived the same way (`status == 1` is open, and so on). **Tool:** `repo_pull_request(action="list")`. **Consumers:** create-pr.
-- **Gotcha:** the `status` **input** is a **word** (`"Active"`, `"All"`), unlike the numeric `status` the response carries. That input is the one place the word form is correct — and the response's number never leaves this file.
+- **Out:** one entry per matching pull request, each carrying the **same normalised `isOpen` / `isDraft` / `author`** that `eligibility-check` reports, derived the same way. **Tool:** `repo_pull_request(action="list")`. **Consumers:** create-pr.
+- **Gotcha:** the `status` input takes `"Active"`, `"Completed"`, `"Abandoned"` or `"All"`; the response's own `status` word never leaves this file.
+
+### `list-review-requests`
+
+- **In:** `repositoryId` (§5). **Out:** `{ total, entries }` — the open pull requests of this repository that wait for the signed-in person's vote, oldest first. **Tool:** `repo_pull_request(action="list")`. **Consumers:** pick-next-task.
+
+| Key | Meaning | From, here |
+|---|---|---|
+| `id` | the pull request's id | `pullRequestId` |
+| `title` | plain text, written by its author | `title` |
+| `url` | the web URL | `webUrl` |
+| `author` | who opened it, in the form `eligibility-check` reports `author` | `createdBy.uniqueName` |
+| `isAuthorBot` | boolean — an app opened it, not a person | always `false`: this forge does not mark one |
+| `isDraft` | boolean | `isDraft` |
+| `createdAt` | when it was opened | `creationDate` |
+
+```
+repo_pull_request(action="list", iAmReviewer=true, reviewStatus="pending", top=100)
+→ keep the entries whose repositoryId is this repository's; total = how many stay
+```
+
+- **Leave out `project` and `repositoryId`.** Only the organisation-wide form takes `reviewStatus`, and only its entries carry `repositoryId`, `reviewers` and `webUrl` (measured 2026-12-31). A scoped list also returns the pull requests the person has already voted on.
+- **Leave out the person's own pull requests** — this forge lets an author review their own. They are the ones `list-my-pull-requests` returns.
+- **A request made to a group is not listed**: the server matches the person as an individual reviewer only.
+
+### `list-my-pull-requests`
+
+- **In:** `repositoryId`, `project`. **Out:** `{ total, entries }` — the signed-in person's own open pull requests in this repository, newest first, each with the states that decide whether it can be merged. **Tools:** `repo_pull_request(action="list" | "get" | "list_policy_evaluations")`, `repo_pull_request_thread(action="list")`. **Consumers:** pick-next-task.
+
+| Key | Meaning | From, here |
+|---|---|---|
+| `id` | the pull request's id | `pullRequestId` |
+| `title` | plain text | `title` |
+| `url` | the web URL | `webUrl` |
+| `isDraft` | boolean | `isDraft` |
+| `hasConflicts` | boolean, or `null` when the forge has not computed it | `mergeStatus`: `Conflicts` is `true`, `Succeeded` is `false`, anything else is `null` |
+| `checks` | `passing`, `failing`, `pending`, `none` or `unknown` | the policy evaluations of type `Build` and `Status`, by the table below |
+| `review` | `approved`, `changes-requested`, `required` or `none` | `reviewers[].vote` and the reviewer policies, by the table below |
+| `unresolvedThreads` | a count | the threads whose `status` is `Active` or `Pending` |
+| `openChecklistItems` | a count of `- [ ]` boxes in the description | `description` |
+| `isBlocked` | boolean, or `null` when unknown — a rule of the target branch refuses the merge | any blocking evaluation below that is not `Approved` |
+
+```
+repo_pull_request(action="list", createdByMe=true, top=100)          organisation-wide, as above; keep this repository's
+    └── for each of the first 10:
+        ├── repo_pull_request(action="get", …)                       mergeStatus, description, reviewers
+        ├── repo_pull_request(action="list_policy_evaluations", …)   status and configuration of each policy
+        └── repo_pull_request_thread(action="list", …)               the threads and their status
+```
+
+Read the evaluations whose `configuration.isBlocking` is true, and leave out `Require a merge strategy`, which the merge itself settles. The first row that matches decides:
+
+| Key | Evaluations | Value |
+|---|---|---|
+| `checks` | a `Build` or `Status` is `Rejected` or `Broken` | `failing` |
+| `checks` | a `Build` or `Status` is `Queued` or `Running` | `pending` |
+| `checks` | there is one, and all are `Approved` | `passing` |
+| `checks` | there is none | `none` |
+| `review` | a reviewer's `vote` is `-10` or `-5` | `changes-requested` |
+| `review` | `Minimum number of reviewers` or `Required reviewers` is not `Approved` | `required` |
+| `review` | a reviewer's `vote` is `10` or `5` | `approved` |
+| `review` | otherwise | `none` |
+
+- **An entry past the tenth keeps only the keys the list itself gives**, and the caller says how many it did not read.
+- **An evaluation list that fails is `unknown` and `null`, not `none` and `false`.** `null` and `unknown` are never a pass.
+- **`mergeStatus` answers for the moment it was last computed.** A merge into the target since then does not refresh it.
+- **Measured 2026-12-31, read-only:** the calls, `mergeStatus: "Succeeded"`, `vote: 10`, an empty evaluation list where the branch has no policy, and the type names of the reviewer, comment, work-item and merge-strategy policies. **From Microsoft's documentation, not measured:** `Conflicts`, the type names `Build`, `Status` and `Required reviewers`, and every evaluation status but `Approved`.
+
+### `list-my-work-items`
+
+- **In:** `project`. **Out:** `{ total, entries }` — the open work items assigned to the signed-in person, most recently changed first. **Tools:** `wit_work_item(action="my" | "get_batch")`, `repo_pull_request(action="list")`. **Consumers:** pick-next-task.
+- **The items are the project's, not the repository's**: a work item belongs to a project here. A declared difference; the caller says so.
+
+| Key | Meaning | From, here |
+|---|---|---|
+| `id` | the work item's id | `id` |
+| `title` | plain text | `System.Title` |
+| `url` | the web URL | `https://dev.azure.com/{org}/{project}/_workitems/edit/{id}` |
+| `updatedAt` | when it last changed | `System.ChangedDate` |
+| `openPullRequests` | the ids of the open pull requests linked to it, anybody's | the `Pull Request` relations, those still active |
+
+```
+1  wit_work_item(action="my", type="assignedtome", top=200)          ids only: `fields` comes back empty
+2  wit_work_item(action="get_batch", ids=[…], fields=["System.Title", "System.State", "System.ChangedDate"])
+       → leave out System.State "Removed"; sort by System.ChangedDate, newest first; total = how many stay
+3  wit_work_item(action="get_batch", ids=[the first 10], expand="Relations")
+       → the relations named "Pull Request"; the id is the last segment of their url, after %2f
+4  repo_pull_request(action="list", project=…, status="Active", top=100)
+       → keep the ids that are in this list
+```
+
+- **`my` leaves out the completed items and still returns the removed ones** (measured 2026-12-31: every one of 14 sampled ids was `Removed`), so step 2 is not optional. A process with its own state names marks a removed state with the category `Removed` in `get_type`.
+- **A full page of 200 may hide open items behind removed ones.** When step 1 returns 200, the caller says the list is incomplete.
 
 ### `resolve-current-user`
 
@@ -351,7 +444,7 @@ The `- 1` is load-bearing: this side stores the end one past the last covered li
 
 - **In:** `repositoryId`, `pullRequestId`, `project`, `autoComplete`, `mergeStrategy`, `deleteSourceBranch`, `transitionWorkItems`.
 - **Out:** updated pull request. **Tool:** `repo_pull_request_write(action="update")`. **Consumers:** create-pr.
-- **Gate before calling:** `status == 1`, `isDraft == false`, `mergeStatus == 3`, `autoCompleteSetBy` absent. **These are numbers, not words** (§6) — comparing against `"active"` matches nothing and passes everything.
+- **Gate before calling:** `status == "Active"`, `isDraft == false`, `mergeStatus == "Succeeded"`, `autoCompleteSetBy` absent.
 - **Gotchas:** completion options are sent whole, so read and echo back what a human already chose; `transitionWorkItems` defaults to `true` and moves every linked item on the board; **never send `bypassReason`** — any non-empty string overrides branch policies. The response **strips** `autoCompleteSetBy` and `completionOptions`, so read the pull request back to confirm.
 
 ### `list-linked-items`
@@ -384,10 +477,10 @@ repo_repository(action="get")(repositoryNameOrId=<repoName>, project=<project>)
 
 ## 6. Field encodings & enums
 
-- **`commentType`** — `1` = text, `2` = code-change, `3` = system. **Always create threads/comments with `1`.** When reading, **skip system threads (`commentType == 3`)**.
-- **Thread `status`** — `1` active, `2` fixed, `3` won't fix (wontfix), `4` closed, `5` pending, `6` byDesign.
-  - **Skills create threads with `1` (active).**
-  - **NO-AUTO-RESOLVE prohibition (co-located here on purpose):** do **NOT** auto-resolve a thread to `2` (fixed). Leave status changes for the reviewer or the user to decide. This applies to `update-thread-status` and to every skill that replies to threads.
+- **System threads** — a read marks them with `status: "Unknown"` and carries no `commentType`. **Skip them.**
+- **Thread `status`** — `Active`, `Fixed`, `WontFix`, `Closed`, `Pending`, `ByDesign`, `Unknown`: the words the server's own schema lists for a read filter and for a write.
+  - **Skills create threads with `Active`.**
+  - **NO-AUTO-RESOLVE prohibition (co-located here on purpose):** do **NOT** auto-resolve a thread to `Fixed`. Leave status changes for the reviewer or the user to decide. This applies to `update-thread-status` and to every skill that replies to threads.
 - **Line offsets** — 1-based (both `line` and `offset`).
 - **File sides** — `rightFileStart` / `rightFileEnd` anchor to the post-change (right) side; use these for added/modified lines. `leftFileStart` / `leftFileEnd` anchor to the pre-change (left) side; use them only for comments on deleted lines, and omit otherwise.
 
@@ -410,7 +503,7 @@ The server takes **flat parameters**, not the nested request bodies the REST API
 | `rightFileEndLine` | `N+1` for a single line; `M+1` for a span `N..M` — always **one past** the last line covered |
 | `rightFileStartOffset`, `rightFileEndOffset` | `1` |
 | `content` | the comment body, including the suggestion block and the footer |
-| `status` | `Active` (a word here, not the numeric enum reads return) |
+| `status` | `Active` |
 
 The content of a ` ```suggestion ` block replaces the covered lines, so its indentation must match the file exactly — tabs against tabs.
 

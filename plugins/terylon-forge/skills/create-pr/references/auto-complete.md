@@ -6,7 +6,7 @@ Refuse unless all hold, re-checked immediately before the write:
 - it is **mergeable** — conflicts block it
 - auto-merge is **not already set** by someone else
 
-**Read those three the way `forge-ops` documents them, never from their English names.** One forge returns them as numbers and the other as words, so a gate written against `"active"` matches nothing on the numeric side and passes everything through. This is the likeliest way for this step to silently do nothing.
+**Read those three the way `forge-ops` documents them, never from their English names.** The forges word them differently, so a gate written against `"active"` matches nothing on either and passes everything through. This is the likeliest way for this step to silently do nothing.
 
 Then the `set-auto-merge` operation, with the strategy, whether to delete the source branch, and whether merging should transition the linked items.
 

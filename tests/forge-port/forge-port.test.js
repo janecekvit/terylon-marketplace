@@ -1,7 +1,8 @@
 "use strict";
 
 //
-// forge-port — the authoring contract between terylon-product and the two forge-ops bodies.
+// forge-port — the contract between the skills and the two forge-ops bodies: the authoring keys
+// terylon-product passes, and the lists pick-next-task reads.
 //
 // Two kinds of test live here, and they prove different things:
 //
@@ -68,6 +69,14 @@ const COLOUR_LITERAL_PATTERN = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g;
 // tests that run such a recipe skip and say why; in CI a missing jq fails them instead, so a skip
 // there can never hide a regression.
 const JQ_SKIP = jqSkipReason();
+
+const PICK_NEXT_TASK_SKILL = path.join(REPOSITORY_ROOT, "plugins", "terylon-forge", "skills", "pick-next-task", "SKILL.md");
+
+// The operations that list what waits on a person. pick-next-task reads their keys and nothing else.
+const WAITING_OPERATIONS = ["list-review-requests", "list-my-pull-requests", "list-my-work-items"];
+
+// Every tool that can change something on a forge, or a gh form that writes. pick-next-task holds none.
+const WRITE_GRANT_PATTERN = /mcp__ado__\*|mcp__ado__\w*write|mcp__ado__\w*(?:upload|link)\b|Bash\(gh \*\)|\b(?:Write|Edit)\b/;
 
 // The heading both bodies file the key table under. The same text on both is part of the contract.
 const KEY_TABLE_HEADING = "### Work-item keys — the authoring contract";
@@ -722,4 +731,205 @@ test("teeth: without the marker lookup, a second run leaves two boards on the Fe
     attachWorkItemFile(directory, BOARD_FIXTURE, withoutLookup);
 
     assert.strictEqual(readState(directory).issues[0].comments.length, 2);
+});
+
+// ---------------------------------------------------------------------------------------------
+// What waits on a person
+// ---------------------------------------------------------------------------------------------
+
+// The operations a forge-ops SKILL.md indexes, sorted.
+function catalogOperations(skill)
+{
+    return tableRows(section(readText(skill), "## Operation catalog")).map((row) => row[0].replace(/`/g, "")).sort();
+}
+
+// The keys an operation's section declares for one entry, in order: its first table, headed "Key".
+function entryKeys(referenceFile, operation)
+{
+    const [keyTable] = section(readText(referenceFile), "### `" + operation + "`").match(/^\| Key \| Meaning \|.*\n(?:\|.*\n)+/m);
+
+    return tableRows(keyTable).map((row) => row[0].replace(/`/g, ""));
+}
+
+function runWaitingOperation(directory, operation, transform)
+{
+    const script =
+    [
+        "set -eo pipefail",
+        "OWNER=contoso",
+        "REPO=widgets",
+        (transform || ((text) => text))(recipe(operation)[0]),
+    ].join("\n");
+    const result = runBash(directory, script);
+
+    assert.strictEqual(result.status, 0, result.stderr);
+
+    return JSON.parse(result.stdout);
+}
+
+function pullRequest(number, overrides)
+{
+    return {
+        number,
+        title: `Pull request ${number}`,
+        url: `https://github.com/contoso/widgets/pull/${number}`,
+        state: "OPEN",
+        author: { login: "e2e-stub", __typename: "User" },
+        isDraft: false,
+        createdAt: "2026-01-01T00:00:00Z",
+        body: "",
+        mergeable: "MERGEABLE",
+        mergeStateStatus: "CLEAN",
+        reviewDecision: null,
+        commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] },
+        reviewThreads: { nodes: [] },
+        ...overrides,
+    };
+}
+
+function checksState(state)
+{
+    return { nodes: [{ commit: { statusCheckRollup: state === null ? null : { state } } }] };
+}
+
+test("both forge-ops bodies index the same operations", () =>
+{
+    const [adoOperations, githubOperations] = FORGE_OPS_SKILLS.map(catalogOperations);
+
+    assert.ok(WAITING_OPERATIONS.every((operation) => adoOperations.includes(operation)));
+    assert.deepStrictEqual(githubOperations, adoOperations);
+});
+
+test("both forge-ops bodies return the same keys from each listing operation, in the same order", () =>
+{
+    for (const operation of WAITING_OPERATIONS)
+    {
+        const adoKeys = entryKeys(ADO_REFERENCE, operation);
+
+        assert.ok(adoKeys.length > 0, operation);
+        assert.deepStrictEqual(entryKeys(GITHUB_REFERENCE, operation), adoKeys, operation);
+    }
+});
+
+test("pick-next-task names the listing operations, no platform call, and holds no tool that writes", () =>
+{
+    const skill = readText(PICK_NEXT_TASK_SKILL);
+    const body = withoutFrontmatter(skill);
+    const allowedTools = skill.match(/^allowed-tools: (.*)$/m)[1];
+
+    for (const operation of WAITING_OPERATIONS)
+    {
+        assert.ok(body.includes("`" + operation + "`"), operation);
+    }
+
+    assert.deepStrictEqual(body.split("\n").filter((line) => PLATFORM_NAME_PATTERN.test(line)), []);
+    assert.doesNotMatch(allowedTools, WRITE_GRANT_PATTERN);
+});
+
+test("pick-next-task reads only keys the listing operations declare", () =>
+{
+    const declared = WAITING_OPERATIONS.flatMap((operation) => entryKeys(ADO_REFERENCE, operation));
+    const [, ...conditions] = withoutFrontmatter(readText(PICK_NEXT_TASK_SKILL)).split("\n").filter((line) => line.startsWith("|"));
+    const named = conditions.flatMap((line) => [...line.matchAll(/`([a-z]+[A-Z]\w*)`/g)].map((match) => match[1]));
+
+    assert.ok(named.length > 0);
+    assert.deepStrictEqual(named.filter((key) => !declared.includes(key)), []);
+});
+
+test("review requests: only open ones asked of the person, oldest first, a bot marked as one", { skip: JQ_SKIP }, () =>
+{
+    const alice = { login: "alice", __typename: "User" };
+    const directory = createFixture(
+    {
+        pullRequests:
+        [
+            pullRequest(5, { author: { login: "dependabot", __typename: "Bot" }, reviewRequests: ["e2e-stub"], createdAt: "2026-01-05T00:00:00Z" }),
+            pullRequest(4, { author: alice, reviewRequests: ["e2e-stub"], createdAt: "2026-01-02T00:00:00Z" }),
+            pullRequest(3, { author: alice, reviewRequests: ["bob"] }),
+            pullRequest(2, { author: alice, reviewRequests: ["e2e-stub"], state: "MERGED" }),
+            pullRequest(1, { reviewRequests: ["e2e-stub"] }),
+        ],
+    });
+    const result = runWaitingOperation(directory, "list-review-requests");
+
+    assert.strictEqual(result.total, 2);
+    assert.deepStrictEqual(result.entries.map((entry) => [entry.id, entry.author, entry.isAuthorBot]), [[4, "alice", false], [5, "dependabot", true]]);
+    assert.deepStrictEqual(Object.keys(result.entries[0]).sort(), entryKeys(GITHUB_REFERENCE, "list-review-requests").sort());
+});
+
+test("own pull requests: each state of the forge becomes the key's value, and an unknown one stays unknown", { skip: JQ_SKIP }, () =>
+{
+    const directory = createFixture(
+    {
+        pullRequests:
+        [
+            pullRequest(1, { body: "## Test plan\r\n- [ ] run it\r\n  - [ ] nested\r\n- [x] done\r\nnot - [ ] a box" }),
+            pullRequest(2, { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY", commits: checksState("FAILURE"), isDraft: true }),
+            pullRequest(3, { mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN", commits: checksState("A_NEW_STATE") }),
+            pullRequest(4, { reviewDecision: "CHANGES_REQUESTED", reviewThreads: { nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }] } }),
+            pullRequest(5, { reviewDecision: "REVIEW_REQUIRED", mergeStateStatus: "BLOCKED", commits: checksState(null) }),
+            pullRequest(6, { author: { login: "alice", __typename: "User" } }),
+        ],
+    });
+    const { total, entries } = runWaitingOperation(directory, "list-my-pull-requests");
+    const pick = (entry, ...keys) => Object.fromEntries(keys.map((key) => [key, entry[key]]));
+
+    assert.strictEqual(total, 5);
+    assert.deepStrictEqual(Object.keys(entries[0]).sort(), entryKeys(GITHUB_REFERENCE, "list-my-pull-requests").sort());
+    assert.deepStrictEqual(pick(entries[0], "isDraft", "hasConflicts", "checks", "review", "unresolvedThreads", "openChecklistItems", "isBlocked"),
+        { isDraft: false, hasConflicts: false, checks: "passing", review: "none", unresolvedThreads: 0, openChecklistItems: 2, isBlocked: false });
+    assert.deepStrictEqual(pick(entries[1], "isDraft", "hasConflicts", "checks"), { isDraft: true, hasConflicts: true, checks: "failing" });
+    assert.deepStrictEqual(pick(entries[2], "hasConflicts", "checks", "isBlocked"), { hasConflicts: null, checks: "unknown", isBlocked: null });
+    assert.deepStrictEqual(pick(entries[3], "review", "unresolvedThreads"), { review: "changes-requested", unresolvedThreads: 2 });
+    assert.deepStrictEqual(pick(entries[4], "review", "checks", "isBlocked"), { review: "required", checks: "none", isBlocked: true });
+});
+
+test("assigned items: open ones of this person, with the open pull requests that close them", { skip: JQ_SKIP }, () =>
+{
+    const issue = (number, overrides) => (
+    {
+        number,
+        title: `Issue ${number}`,
+        url: `https://github.com/contoso/widgets/issues/${number}`,
+        state: "OPEN",
+        author: { login: "alice" },
+        assignees: ["e2e-stub"],
+        updatedAt: "2026-01-01T00:00:00Z",
+        closedByPullRequestsReferences: { nodes: [] },
+        ...overrides,
+    });
+    const directory = createFixture(
+    {
+        issues:
+        [
+            issue(1, { closedByPullRequestsReferences: { nodes: [{ number: 11, state: "OPEN" }, { number: 12, state: "MERGED" }] } }),
+            issue(2, {}),
+            issue(3, { state: "CLOSED" }),
+            issue(4, { assignees: ["bob"] }),
+        ],
+    });
+    const { total, entries } = runWaitingOperation(directory, "list-my-work-items");
+
+    assert.strictEqual(total, 2);
+    assert.deepStrictEqual(entries.map((entry) => [entry.id, entry.openPullRequests]), [[1, [11]], [2, []]]);
+    assert.deepStrictEqual(Object.keys(entries[0]).sort(), entryKeys(GITHUB_REFERENCE, "list-my-work-items").sort());
+});
+
+test("the listing recipes only read: nothing is stored and no mutation is sent", { skip: JQ_SKIP }, () =>
+{
+    const directory = createFixture({ pullRequests: [pullRequest(1, {})] });
+    const before = readState(directory);
+
+    WAITING_OPERATIONS.forEach((operation) => runWaitingOperation(directory, operation));
+
+    assert.deepStrictEqual(readState(directory), before);
+    assert.ok(readLog(directory).every((call) => call[0] === "api" && call[1] === "graphql" && !call.some((argument) => /mutation/.test(argument))));
+});
+
+test("teeth: a query that forgets the merge state never reports a pull request as free of conflicts", { skip: JQ_SKIP }, () =>
+{
+    const directory = createFixture({ pullRequests: [pullRequest(1, {})] });
+    const { entries } = runWaitingOperation(directory, "list-my-pull-requests", (text) => text.replace(" mergeable ", " "));
+
+    assert.strictEqual(entries[0].hasConflicts, null);
 });

@@ -35,7 +35,7 @@ flowchart TD
         transports["`terylon-forge transports
 create-pr, review-pr, address-pr-comments,
 write-pr-description, update-pr-checklist,
-update-work-item-checklist, pr-reviewer`"]:::caller
+update-work-item-checklist, pick-next-task, pr-reviewer`"]:::caller
         product["`terylon-product
 create-user-story, create-feature`"]:::caller
         dev["`terylon-dev
@@ -53,6 +53,7 @@ pull requests: create, list, metadata, eligibility, diff,
 description, reviewers, auto-merge, linked items
 threads: list, read, post, reply, resolve
 work items: fetch, create, update, link, comments
+waiting on a person: review requests, own pull requests, own items
 identity: current user, identity, preconditions`"]:::port
     end
 

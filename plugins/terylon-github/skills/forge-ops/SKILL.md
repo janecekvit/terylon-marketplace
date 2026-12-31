@@ -62,6 +62,9 @@ ${CLAUDE_SKILL_DIR}/references/forge-ops.md
 | `link-work-item-to-pull-request` | a closing keyword in the PR body — `Closes #N` |
 | `check-preconditions` | `gh auth status` |
 | `list-pull-requests` | `gh pr list --head <branch> --state all --json number,state,isDraft,author` — returns the normalised `isOpen` / `isDraft` / `author` |
+| `list-review-requests` | `gh api graphql` — a search for `review-requested:@me` in this repository |
+| `list-my-pull-requests` | `gh api graphql` — a search for `author:@me`, with the merge state, checks, review decision and threads of each |
+| `list-my-work-items` | `gh api graphql` — a search for `assignee:@me`, with the open pull requests that close each |
 | `resolve-current-user` | `gh api user --jq .login` |
 | `resolve-identity` | `gh api users/{login}` — the login **is** the identifier |
 | `add-reviewers` | `gh pr edit <n> --add-reviewer <login>` |

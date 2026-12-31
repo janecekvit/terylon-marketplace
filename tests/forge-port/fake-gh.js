@@ -2,8 +2,8 @@
 //
 // fake-gh — a stand-in for the `gh` CLI, for the forge-port fixture.
 //
-// It implements only the subcommands the GitHub body of forge-ops issues for work-item
-// authoring, and it refuses the same mistakes the real CLI and API refuse, because a stand-in
+// It implements only the subcommands the GitHub body of forge-ops issues for work-item authoring
+// and for listing what waits on a person, and it refuses the same mistakes the real CLI and API refuse, because a stand-in
 // that accepts everything proves nothing:
 //
 //   - `gh issue create --label X` fails when label X does not exist in the repository
@@ -11,6 +11,8 @@
 //   - `sub_issue_id` must be an issue's database id; an issue number is not one (404)
 //   - an issue comment's `body` sent as `-f body=@file` is the literal text `@file`, as the real
 //     CLI sends it; only `-F` reads the file
+//   - a GraphQL search answers only the fields its query names, and a search qualifier the
+//     stand-in does not know fails instead of being ignored
 //
 // State lives in the JSON file named by FAKE_GH_STATE, and every invocation is appended to the
 // file named by FAKE_GH_LOG, one JSON array of arguments per line, so a test can read back what
@@ -33,6 +35,9 @@ const COMMENT_ENDPOINT_PATTERN = /^repos\/([^/]+)\/([^/]+)\/issues\/comments\/([
 
 // A comment's id is offset like a database id, so it can never be mistaken for an issue number.
 const COMMENT_ID_OFFSET = 700000000;
+
+// Whoever the stand-in's `gh` is signed in as; what `@me` means in a search.
+const SIGNED_IN_LOGIN = "e2e-stub";
 
 // The options that take no value. Every other option takes the next argument as its value.
 const BOOLEAN_OPTIONS = ["paginate"];
@@ -278,9 +283,61 @@ function commandIssue(subcommand, rest)
     fail(`fake-gh: issue ${subcommand} is not implemented`, 2);
 }
 
+// The search qualifiers the listing recipes use, each as a test over a stored pull request or issue.
+const SEARCH_QUALIFIERS =
+{
+    "is:pr": (entry) => entry.isPullRequest,
+    "is:issue": (entry) => !entry.isPullRequest,
+    "is:open": (entry) => entry.stored.state === "OPEN",
+    "author:@me": (entry) => entry.stored.author.login === SIGNED_IN_LOGIN,
+    "-author:@me": (entry) => entry.stored.author.login !== SIGNED_IN_LOGIN,
+    "review-requested:@me": (entry) => (entry.stored.reviewRequests || []).includes(SIGNED_IN_LOGIN),
+    "assignee:@me": (entry) => (entry.stored.assignees || []).includes(SIGNED_IN_LOGIN),
+    "sort:updated-desc": () => true,
+};
+
+// A search over the stored pull requests and issues. A node carries only the fields the query names,
+// as the real API's does, so a recipe that reads a field it never asked for gets nothing here too.
+function commandGraphql(options)
+{
+    const state = readState();
+    const fields = Object.fromEntries((options.f || []).map((field) => [field.slice(0, field.indexOf("=")), field.slice(field.indexOf("=") + 1)]));
+    const [repositoryQualifier, ...qualifiers] = (fields.search || "").split(" ");
+
+    if (repositoryQualifier !== `repo:${state.owner}/${state.repository}`)
+    {
+        fail(`fake-gh: a search must start with this repository, not "${repositoryQualifier}"`, 2);
+    }
+
+    const unknown = qualifiers.filter((qualifier) => SEARCH_QUALIFIERS[qualifier] === undefined);
+
+    if (unknown.length > 0)
+    {
+        fail(`fake-gh: search qualifier ${unknown.join(", ")} is not implemented`, 2);
+    }
+
+    const entries =
+    [
+        ...(state.pullRequests || []).map((stored) => ({ isPullRequest: true, stored })),
+        ...state.issues.map((stored) => ({ isPullRequest: false, stored })),
+    ];
+    const matches = entries.filter((entry) => qualifiers.every((qualifier) => SEARCH_QUALIFIERS[qualifier](entry)));
+    const nodes = matches.map((entry) => Object.fromEntries(
+        Object.entries(entry.stored).filter(([name]) => new RegExp(`\\b${name}\\b`).test(fields.query))));
+
+    emit({ data: { search: { issueCount: matches.length, nodes } } }, options);
+}
+
 function commandApi(rest)
 {
     const { positional, options } = parseOptions(rest);
+
+    if (positional[0] === "graphql")
+    {
+        commandGraphql(options);
+        return;
+    }
+
     const state = readState();
     const endpoint = positional[0];
     const typedFields = options.F || [];

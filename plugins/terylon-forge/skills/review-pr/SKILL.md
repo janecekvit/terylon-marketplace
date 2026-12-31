@@ -47,7 +47,7 @@ Skip with a chat message if any of:
 - `isDraft` is true.
 - A prior Claude review already exists — the `detect-prior-run` recipe greps existing threads for the version-less sentinel `Generated with [Claude Code]`. If found, re-running should be opt-in (ask the user to confirm before proceeding).
 
-**Read `eligibility-check`'s normalised verdict, never a raw field.** One forge reports this as a number and the other has no field of that name at all, so a test written against the English words matches nothing on both and the gate fails **open** — which is how a run posts to a pull request somebody already merged.
+**Read `eligibility-check`'s normalised verdict, never a raw field.** The forges word this differently, in a field of a different name, so a test written against the English words matches nothing on both and the gate fails **open** — which is how a run posts to a pull request somebody already merged.
 
 ### 3. Build the diff locally
 

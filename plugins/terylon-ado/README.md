@@ -32,7 +32,7 @@ terylon-core .................. delegate-to-repo-agents, measure-token-spend
 
 | Skill | What it does |
 |---|---|
-| **`forge-ops`** | the ADO body of the port. Every operation's exact tool name and argument shape, URL parsing, `repositoryId` resolution, PR and work-item metadata, diff recipes, thread and comment shapes, field encodings, eligibility flags and prior-run detection. Knowledge only: the caller issues its own calls and stamps its own footer |
+| **`forge-ops`** | the ADO body of the port. Every operation's exact tool name and argument shape, URL parsing, `repositoryId` resolution, PR and work-item metadata, diff recipes, thread and comment shapes, field encodings, eligibility flags, prior-run detection, and the lists of what waits on the signed-in person. Knowledge only: the caller issues its own calls and stamps its own footer |
 | **`connect`** | registers the `ado` server at the **user scope** from the environment — `node "${CLAUDE_PLUGIN_ROOT}/skills/connect/scripts/connect.js" [--check]`. Idempotent: an unchanged registration is left alone and keeps its sign-in; a changed one is removed and added again, and needs a new sign-in |
 | **`check-access`** | read-only: whether the four variables are set and well-formed, and whether the user-scope `ado` registration matches them. It makes no request and prints no id |
 
