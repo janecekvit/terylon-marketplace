@@ -131,7 +131,7 @@ Three kinds of drawing, and each shape has one of them:
 | **A short inline sketch** — a dispatch chain in a `SKILL.md`, the dependency graph an orienting document must carry, a layout | box drawing in a bare fence, by the rules below | the file it orients |
 
 - **The block is the source and the picture.** GitHub renders a ` ```mermaid ` fence where it stands; nothing is generated, so there is no file to regenerate and no copy to go stale. To change a diagram, edit its block.
-- **Each diagram has exactly one block.** Another document that needs it links to the heading that holds it and never pastes a second copy. **The main diagram is the plugin graph, in the root `README.md` under *Architecture*,** because that is where a consumer lands; every other document links to `README.md#architecture`. The forge port and terylon-os are drawn once each, in `docs/architecture/README.md`.
+- **Each diagram has exactly one block.** Another document that needs it links to the heading that holds it and never pastes a second copy. **The main diagram is the plugin graph, in the root `README.md` under *Architecture*,** because that is where a consumer lands; every other document links to `README.md#architecture`. The forge port is drawn once, in `docs/architecture/README.md`.
 - **ELK, not dagre — and readable on dagre.** GitHub renders both; ELK's edges are orthogonal and edges leaving a subgraph do not cross, which reads far better on a dependency graph. A renderer without ELK falls back to dagre, so every diagram is laid out to read there too: few crossings by construction, no meaning carried by position alone.
 - **Comments are `%%`, on their own line, next to the node or edge they explain.** What a source comment says about why an edge or a colour is there belongs in the block, not in prose beside it.
 - **No HTML in a label.** A line break is a Markdown string, the label in backticks inside its quotes with a real newline: ``a["`terylon-core\nthe root`"]`` (written over two source lines). No `<br/>`, no icons and no `click` links: Azure DevOps's renderer refuses them, and GitHub drops the last two.
@@ -167,7 +167,7 @@ flowchart TD
 | A node's category | one `classDef` per category, from the palette below | one meaning per colour |
 | A node left without a class (the owner, or a flow's ordinary step) | the theme's own colours | |
 | Text | **never set `fontFamily`** | GitHub measures text in one font and draws it in another, so a set font clips the labels |
-| A `sequenceDiagram` | the default theme; a `box` per trust boundary takes a translucent `rgba()` fill, `box rgba(37, 99, 235, 0.1) Agentic OS` | an opaque box hides the lifelines in the dark preview |
+| A `sequenceDiagram` | the default theme; a `box` per trust boundary takes a translucent `rgba()` fill, `box rgba(37, 99, 235, 0.1) The marketplace` | an opaque box hides the lifelines in the dark preview |
 
 One meaning per colour, across every diagram here:
 
@@ -175,13 +175,13 @@ One meaning per colour, across every diagram here:
 |---|---|---|---|
 | indigo | `fill:#4F46E5,stroke:#3730A3,color:#FFFFFF` | `#6C64E9` | the clients: the role plugins, and the callers that name a forge operation |
 | green | `fill:#047857,stroke:#065F46,color:#FFFFFF` | `#058762` | the entry points into a forge: the adapters |
-| blue | `fill:#2563EB,stroke:#1E40AF,color:#FFFFFF` | `#3770ED` | services: the chain every plugin sits on (`terylon-core`, `terylon-git`), and Agentic OS |
+| blue | `fill:#2563EB,stroke:#1E40AF,color:#FFFFFF` | `#3770ED` | services: the chain every plugin sits on (`terylon-core`, `terylon-git`) |
 | amber | `fill:#B45309,stroke:#92400E,color:#FFFFFF` | `#C0590A` | the runtime seam: the forge port, `terylon-forge` |
-| purple | `fill:#7E22CE,stroke:#6B21A8,color:#FFFFFF` | `#9C4CE2` | Terylon's own plugin: `terylon-os` |
-| grey | `fill:#4B5563,stroke:#374151,color:#FFFFFF` | — | outside the marketplace: servers, forges, the phone, and a note |
-| red | `fill:#B91C1C,stroke:#991B1B,color:#FFFFFF` | — | a stop or the one gate: where the flow refuses, or merge in the console |
+| purple | `fill:#7E22CE,stroke:#6B21A8,color:#FFFFFF` | `#9C4CE2` | free: no diagram here uses it |
+| grey | `fill:#4B5563,stroke:#374151,color:#FFFFFF` | — | outside the marketplace: servers, forges, and a note |
+| red | `fill:#B91C1C,stroke:#991B1B,color:#FFFFFF` | — | a stop: where the flow refuses |
 
-The first six are the owner's palette, shared with their other repositories; red is this repository's one addition, because a stop and the merge gate must not read as an ordinary step.
+The first six are the owner's palette, shared with their other repositories; red is this repository's one addition, because a stop must not read as an ordinary step.
 
 **A boundary's title is one colour drawn on two backgrounds**, the tinted fill over GitHub's white `#ffffff` and over its dark `#0d1117`, so it is a mid-tone of the layer's hue. Each title colour above is the lightness of that hue that reads best on both, about 3.9:1 on each (#48); no colour reaches 4.5:1 on both, since the best any colour can do against that pair is about 4.3:1. The layer's own colour, the one its nodes and stroke use, fell to 2.6–3.4:1 on the dark background. `tests/architecture-diagrams` computes every `style … color:` against both backgrounds and fails one under **3.75:1**.
 

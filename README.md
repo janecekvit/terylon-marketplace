@@ -10,8 +10,6 @@
 
 **A [Claude Code](https://code.claude.com/docs) plugin marketplace that gives Claude the roles of a small development team.** Those roles are a product owner who writes the stories, a developer pipeline that builds them test-first under review, a reviewer for pull requests, and a tester who checks what a pull request claims. It works on **Azure DevOps or GitHub**, in your own repositories. Apache-2.0 licensed.
 
-It also carries **Terylon**, the agentic OS extension: an MCP endpoint and its skills for the owner of a Terylon, who hands whole goals to an autonomous leader and keeps every decision.
-
 ```
   you, in Claude Code
      │
@@ -19,11 +17,9 @@ It also carries **Terylon**, the agentic OS extension: an MCP endpoint and its s
      ├─ "develop <work item>" ───────────▶ terylon-dev       brainstorm → plan → build (TDD) → review → finish
      ├─ "review my changes" ─────────────▶ terylon-git       multi-lens code review, worktree isolation
      ├─ "review <pull request>" ─────────▶ terylon-forge     findings verified, then posted to the PR
-     ├─ "verify the test plan on <PR>" ──▶ terylon-test      each claim exercised, not re-read
-     │                                          │
-     │                     terylon-ado or terylon-github: the same work on either forge
-     │
-     └─ "hand Terylon a goal" ───────────▶ terylon-os        goals handed to Terylon's leader
+     └─ "verify the test plan on <PR>" ──▶ terylon-test      each claim exercised, not re-read
+                                                │
+                           terylon-ado or terylon-github: the same work on either forge
 ```
 
 ## What you get
@@ -36,11 +32,10 @@ It also carries **Terylon**, the agentic OS extension: an MCP endpoint and its s
 | open a pull request with a description, or review someone else's | `terylon-forge` (with any role) | `create-pr`, `write-pr-description`, `review-pr <URL>`, `address-pr-comments` |
 | know whether a pull request's test plan and its item's acceptance criteria hold | `terylon-test` | "verify the test plan on \<PR URL\>", `test` |
 | see what a run cost, per agent | `terylon-core` (with every role) | `measure-token-spend` |
-| hand whole goals to your Terylon and keep the decisions | `terylon-os` | `briefing`, `add-goal`, `merge-gate` |
 
 You enable **two** plugins for a repository: the **role** you work in, and the **adapter** for where it is hosted (`terylon-ado` or `terylon-github`). Everything else arrives as a dependency.
 
-**You keep the decisions.** A skill that writes to your forge shows you what it will write and waits for your go-ahead, unless you pass `--auto`; `--dry-run` writes nothing. The development pipeline stops at its gates on the main thread, where only you can answer. `terylon-os` never merges: a merge is a link to Terylon's console, made there by you on the commit with the green verdict. Every other decision, a plan approved, a story returned or a pause, is one Claude takes only on your word.
+**You keep the decisions.** A skill that writes to your forge shows you what it will write and waits for your go-ahead, unless you pass `--auto`; `--dry-run` writes nothing. The development pipeline stops at its gates on the main thread, where only you can answer.
 
 ## How a story travels
 
@@ -95,13 +90,12 @@ flowchart BT
 %% plugin that declares it to the plugin it names. A dashed one is declared although the chain
 %% already reaches it. The manifests are the source of truth; when they change, redraw this.
     %% One colour per kind, the palette of .claude/rules/markdown.md: the chain (blue), the port (amber),
-    %% adapters (green), role plugins (indigo), Terylon's own plugins (purple), notes (grey).
+    %% adapters (green), role plugins (indigo), notes (grey).
     %% No theme is set, so GitHub draws the block in its light or dark theme.
     classDef chain fill:#2563EB,stroke:#1E40AF,color:#FFFFFF
     classDef port fill:#B45309,stroke:#92400E,color:#FFFFFF
     classDef adapter fill:#047857,stroke:#065F46,color:#FFFFFF
     classDef role fill:#4F46E5,stroke:#3730A3,color:#FFFFFF
-    classDef terylon fill:#7E22CE,stroke:#6B21A8,color:#FFFFFF
     classDef note fill:#4B5563,stroke:#374151,color:#FFFFFF
 
     core["`terylon-core
@@ -129,13 +123,6 @@ the build pipeline`"]:::role
 a test plan and acceptance criteria`"]:::role
     end
 
-    %% Terylon's own plugins: the owner's product, not a role in the development workflow.
-    subgraph outside ["Outside the chain: Terylon itself"]
-        os["`terylon-os
-Terylon's /mcp server + one skill per prompt
-no dependencies`"]:::terylon
-    end
-
     consumer[/"`A consumer repository enables two keys:
 a role plugin + an adapter.
 Everything else arrives as a dependency.`"/]:::note
@@ -156,7 +143,6 @@ Everything else arrives as a dependency.`"/]:::note
 
     style adapters fill:#0478571A,stroke:#047857,color:#058762,stroke-dasharray:3 3
     style roles fill:#4F46E51A,stroke:#4F46E5,color:#6C64E9,stroke-dasharray:3 3
-    style outside fill:#7E22CE1A,stroke:#7E22CE,color:#9C4CE2,stroke-dasharray:3 3
     linkStyle default stroke:#8B949E
 ```
 
@@ -166,7 +152,7 @@ The plugin graph is drawn here and only here, from every `plugin.json#dependenci
 
 | Plugin | For | Skills | Agents |
 |---|---|---|---|
-| `terylon-core` | every repository: the conventions every persona shares, token-spend measurement, and prompts to search Terylon's knowledge base and propose to it where a session has it | `delegate-to-repo-agents`, `measure-token-spend` | — |
+| `terylon-core` | every repository: the conventions every persona shares, and token-spend measurement | `delegate-to-repo-agents`, `measure-token-spend` | — |
 | `terylon-git` | any git repository: worktree isolation and the review engine | `code-review`, `create-workspace`, `finish-branch` | `code-reviewer` |
 | `terylon-forge` | everyone working through pull requests, on either forge | `create-pr`, `write-pr-description`, `review-pr`, `address-pr-comments`, `update-pr-checklist`, `update-work-item-checklist`, `resolve-forge` | `pr-reviewer` |
 | `terylon-ado` | repositories on Azure DevOps, over Microsoft's remote Azure DevOps MCP server | `forge-ops`, `connect`, `check-access` | — |
@@ -174,7 +160,6 @@ The plugin graph is drawn here and only here, from every `plugin.json#dependenci
 | `terylon-product` | the product owner or PM | `create-user-story`, `create-feature` | — |
 | `terylon-dev` | developers | `develop`, `brainstorm`, `write-plan`, `run-build-loop`, `background-run` | `leader`, `planner`, `developer`, `debugger`, `refactorer`, `security-reviewer`, `performance-reviewer`, `architecture-reviewer`, `edge-case-reviewer` |
 | `terylon-test` | anyone holding a checklist that decides something | `test`, `verify-test-plan`, `run-build-and-tests`, `run-ui-flows` | `tester` |
-| `terylon-os` | the owner of a Terylon, in any session: terminal, Desktop, SSH, Remote Control | `briefing`, `add-goal`, `review-plan`, `show-story`, `merge-gate`, `hand-over`, `lead` | — |
 
 **`terylon-forge` is a port and ships no adapter, on purpose.** Declaring one would install one platform's mechanics in every repository hosted on the other. That is why you enable two keys, and why the adapters are siblings of the role plugins rather than layers under them. The reasoning is in [`docs/architecture/port-and-adapter-split.md`](./docs/architecture/port-and-adapter-split.md).
 
@@ -223,22 +208,12 @@ Then point it at your forge:
 
 Everything else resolves at runtime: the forge from a pasted URL, then `TERYLON_FORGE`, then the git remote's host; the project and repository from the remote; the target from the URL you pass a skill.
 
-## Terylon, the agentic OS extension
-
-Terylon runs on your own machine and holds your goals. Its leader breaks each goal into a plan of stories, runs each story in a session of its own, and verifies it in its own pull-request environment. It merges only when you say so. `terylon-os` connects Claude Code to it; it needs a Terylon of your own to talk to, reached over your tailnet.
-
-| Plugin | Gives you |
-|---|---|
-| `terylon-os` | Terylon's `/mcp` server in any Claude Code session, with one skill per prompt it serves: the morning briefing, adding a goal, reviewing a plan, a story's state, the merge gate, a hand-over; and `lead`, the way of working for a chat that leads Terylon for you. Set `TERYLON_URL`; there is no default address and no token |
-
-Agentic OS is the only source of truth, and every session reaches it through the same `/mcp`. See [one source of truth, reached from two places](./docs/architecture/one-source-of-truth-reached-from-two-places.md), and the README of [`terylon-os`](./plugins/terylon-os/README.md) for setup.
-
 ## Where to go next
 
 | Question | Read |
 |---|---|
 | How do I wire up a repository, in full? | [`docs/onboarding/consumer-setup.md`](./docs/onboarding/consumer-setup.md) |
-| I enable `terylon-devops`, `terylon-metrics` or `terylon-pane` — what changed? | [`docs/onboarding/migrating.md`](./docs/onboarding/migrating.md) |
+| I enable `terylon-devops`, `terylon-metrics`, `terylon-pane` or `terylon-os` — what changed? | [`docs/onboarding/migrating.md`](./docs/onboarding/migrating.md) |
 | I want to change the marketplace and test a branch | [`docs/onboarding/marketplace-development.md`](./docs/onboarding/marketplace-development.md) |
 | I merged a change and the consumer still runs the old one | [`docs/runbooks/consumer-did-not-get-the-update.md`](./docs/runbooks/consumer-did-not-get-the-update.md) |
 | The Azure DevOps tools error, or name an organisation I did not choose | [`docs/runbooks/ado-mcp-authorization-error.md`](./docs/runbooks/ado-mcp-authorization-error.md) |

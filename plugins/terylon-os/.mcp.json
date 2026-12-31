@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "terylon": {
-      "type": "http",
-      "url": "${TERYLON_URL}/mcp"
-    }
-  }
-}

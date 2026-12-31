@@ -83,7 +83,7 @@ Two of those values are forced, and each was found by failing:
 
 **Sign in once, in an interactive session:** `/mcp` → `ado` → **Authenticate**, and finish the browser sign-in. `/mcp` shows the state — `ado` connected, or *Needs authentication*. On a remote box, forward the callback port first — `ssh -L 3118:localhost:3118 <box>` — and open the link in the PC's browser.
 
-**A headless run cannot sign in in a browser.** Its token comes from Terylon's connector through its proxy (Terylon work item #337), not from this plugin.
+**A headless run cannot sign in in a browser.** Sign in once in an interactive session on the same machine first.
 
 **Writes need an interactive session, or a permission rule.** A write through `ado` from a headless `claude -p` was refused by the auto-mode classifier as a write to an external system; in an interactive session, or with an operator's permission rule allowing it, it goes through. The server cannot commit or push — `git push` is separate.
 

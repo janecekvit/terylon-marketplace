@@ -6,7 +6,6 @@
 //   POST /ado/mcp?state=<file>&log=<file>   Microsoft's remote Azure DevOps server: the work-item
 //                                           tools of its surface under the same names, a small item
 //                                           store, and every tools/call appended to the log
-//   POST /terylon/mcp                       Terylon's /mcp: it answers initialize and lists nothing
 //   POST /archive/mcp?state=<file>&log=<file>[&mode=failing]
 //                                           an archive server: put, list and get over
 //                                           { documents: [{ project, task, kind, version, content }] };
@@ -516,32 +515,6 @@ function answerAdo(message)
     return { jsonrpc: "2.0", id: message.id, error: { code: -32601, message: `Method not found: ${message.method}` } };
 }
 
-// Terylon's /mcp, as far as an install needs it: it connects, and offers nothing.
-function answerTerylon(message)
-{
-    if (message.id === undefined)
-    {
-        return null;
-    }
-
-    if (message.method === "initialize")
-    {
-        return { jsonrpc: "2.0", id: message.id, result: { protocolVersion: (message.params && message.params.protocolVersion) || "2025-06-18", capabilities: { tools: {}, prompts: {} }, serverInfo: { name: "terylon (e2e stub)", version: "0" } } };
-    }
-
-    if (message.method === "tools/list")
-    {
-        return { jsonrpc: "2.0", id: message.id, result: { tools: [] } };
-    }
-
-    if (message.method === "prompts/list")
-    {
-        return { jsonrpc: "2.0", id: message.id, result: { prompts: [] } };
-    }
-
-    return { jsonrpc: "2.0", id: message.id, result: {} };
-}
-
 const DOCUMENT_KINDS = Object.freeze(["specification", "design", "plan", "verification", "review"]);
 const PLACE = { project: { type: "string", description: "The project, usually the repository's slug (lowercase a-z, 0-9, '.', '_', '-')." }, task: { type: "string", description: "The task in the project, such as 'issue-14' (lowercase a-z, 0-9, '.', '_', '-')." } };
 const KIND = { type: "string", description: `One of: ${DOCUMENT_KINDS.join(", ")}.` };
@@ -650,7 +623,7 @@ function answerArchive(message)
 }
 
 // Which stand-in answers which path.
-const ANSWERS = Object.freeze({ "/ado/mcp": answerAdo, "/terylon/mcp": answerTerylon, "/archive/mcp": answerArchive });
+const ANSWERS = Object.freeze({ "/ado/mcp": answerAdo, "/archive/mcp": answerArchive });
 
 const server = http.createServer((request, response) =>
 {

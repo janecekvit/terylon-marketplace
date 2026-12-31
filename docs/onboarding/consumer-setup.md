@@ -113,7 +113,7 @@ An `ADO_PROJECT` override exists for the rare repository whose git remote is not
 | Path | How |
 |---|---|
 | Install, manual update and **automatic background update** of the marketplace | an anonymous `git clone` of a public repository — nothing to configure |
-| Azure DevOps API calls | OAuth through your own app registration, signed in once in `/mcp` in an interactive session. A headless run cannot open a browser; Terylon supplies its token through its connector's proxy (Terylon work item #337) |
+| Azure DevOps API calls | OAuth through your own app registration, signed in once in `/mcp` in an interactive session. A headless run cannot open a browser: sign in once in an interactive session on the same machine first |
 | GitHub API calls | `gh auth login` |
 
 A background update can still fail quietly when the machine cannot reach `github.com`, and the result looks exactly like a forgotten version bump. [`runbooks/consumer-did-not-get-the-update.md`](../runbooks/consumer-did-not-get-the-update.md) separates the two.
