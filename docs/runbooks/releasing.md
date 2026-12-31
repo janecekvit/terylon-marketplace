@@ -28,15 +28,7 @@ How the maintainer releases the marketplace, what the release workflow does with
 | `terylon-marketplace-vX.Y.Z.tar.gz.sigstore.json` | the archive's Sigstore signature bundle |
 | `SHA256SUMS.sigstore.json` | `SHA256SUMS`'s Sigstore signature bundle |
 
-**Three details of the publishing steps are unverified until the first tag is pushed.** They were taken from the actions' sources, not from a run, because no release has run yet:
-
-| Step | Assumed | If the first release proves it wrong |
-|---|---|---|
-| *Keep the attestation beside the archive* | `attest-build-provenance` reports its bundle as `bundle-path`, and copying it to `<archive name>.intoto.jsonl` gives a file `gh attestation verify --bundle` accepts | the copy fails, or the `--bundle` check below fails; read the attest step's outputs in the log |
-| *Sign* | `gh-action-sigstore-python` writes each bundle beside its input as `<file>.sigstore.json` | *Publish the release* fails with "expected 2 Sigstore bundles" — see *When it fails* |
-| *Publish the release* | `gh release create --verify-tag` accepts the tag the run was started by | the step fails before anything is published |
-
-Correct this table once the first release has run: each row either becomes a stated fact or the fix that made it one.
+**The whole path works as drawn** — measured 2026-12-31 on `v1.1.0`: the run was green, the release carried the five assets, and the archive passed the checksum and both provenance checks below, against GitHub's attestation store and against the attached bundle.
 
 **The signing identity is the workflow at the tag**: `https://github.com/janecekvit/terylon-marketplace/.github/workflows/release.yml@refs/tags/vX.Y.Z`, issued by `https://token.actions.githubusercontent.com`. Nothing else can produce a signature that verifies against it, and no key exists to leak.
 
@@ -50,7 +42,7 @@ Correct this table once the first release has run: each row either becomes a sta
    | anything new — a plugin, a skill, a capability | **minor**, patch back to `0` | `v1.2.4` → `v1.3.0` |
    | a breaking change | **major** | only the maintainer decides it, as with a plugin's major (`plugins/CLAUDE.md`, *Versioning*) |
 
-   The first release is `v1.0.0`. **Its notes list every historic commit under *Other commits*.** With no previous tag the notes cover the whole history, and a commit lands under *Pull requests* only when its subject ends in `(#N)`; none of the commits from before the move to GitHub does. That is expected, not a defect in the notes.
+   `v1.0.0` and `v1.0.1` carry no assets, so there is nothing on them to verify: they were created on the Releases page, not by the workflow. `v1.1.0` is the first release with an archive.
 
 2. **Rehearse it** (optional, publishes nothing). Run the workflow by hand from `main` with the version: `gh workflow run release.yml -R janecekvit/terylon-marketplace --ref main -f tag=vX.Y.Z`. The *Rehearse* job prints the notes and the archive's listing, and attests, signs and publishes nothing. A tag that does not exist yet is rehearsed against the dispatched commit.
 
@@ -61,6 +53,8 @@ Correct this table once the first release has run: each row either becomes a sta
    git tag -a vX.Y.Z origin/main -m "vX.Y.Z"
    git push origin vX.Y.Z
    ```
+
+   **Push only the tag; never create the release on GitHub's Releases page.** That page creates the tag and the release together, so the workflow finds the release already there, fails at its last step and attaches nothing.
 
 4. **Watch the run** in the repository's Actions tab, *Release*. When it is green the release is on the Releases page with five assets.
 
@@ -99,7 +93,7 @@ python -m sigstore verify github \
 | Symptom | Cause | Fix |
 |---|---|---|
 | the run fails at *Refuse a tag* | the tag is not exactly `vMAJOR.MINOR.PATCH` — `v1.0`, `v1.0.0-rc.1`, `v01.0.0` | delete that tag (`git push origin --delete <tag>`, `git tag -d <tag>`) — nothing was published — and push a correct one |
-| *Publish the release* fails with "release already exists" | an earlier attempt for the same tag got as far as creating it | delete that release on GitHub, keeping the tag, and re-run the failed job |
+| *Publish the release* fails with "release already exists" | the release was created on the Releases page, or an earlier attempt for the same tag got as far as creating it | delete that release on GitHub, keeping the tag, and re-run the failed job |
 | *Publish the release* fails with "expected 2 Sigstore bundles" | the signing step wrote its bundles somewhere else, after an action upgrade | read the signing step's log for the paths it wrote, and correct the glob |
 | any other failed step | read its log; nothing is published before the last step | fix on `main` through a pull request, then release the next patch — the failed tag stays unreleased |
 
