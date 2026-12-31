@@ -15,13 +15,15 @@
 //   github-only  with only terylon-github enabled, develop, planner, create-feature and review-pr
 //                must say what they cannot do before any forge call; with the Azure DevOps server
 //                unreachable, a skill must stop with that reason
+//   archive      develop taken up at the end of a finished build: with an archive server the run's
+//                documents are stored there, without one nothing changes, and one that fails costs a line
 //
 // Options:
 //   --source <url|path>  the marketplace's git URL (default: this repository's origin);
 //                        a local path is cloned bare and served over http on 127.0.0.1
 //   --ref <ref>          the branch or tag to install (default: the current branch)
-//   --stages <list>      comma-separated subset of install,author,github-only (default: all)
-//   --scenarios <list>   only these scenarios within the stages run (names in tests/e2e/lib/scenarios.js)
+//   --stages <list>      comma-separated subset of install,author,github-only,archive (default: all)
+//   --scenarios <list>   only these scenarios within the stages run (names in tests/e2e/lib/scenarios.js and archive.js)
 //   --model <model>      one model for every headless run (default: per stage, see DEFAULT_MODELS)
 //   --budget <usd>       ceiling per headless run (default: 3)
 //   --plant <defect>     install with one planted defect; see tests/e2e/lib/defects.js
@@ -43,12 +45,13 @@ const path = require("path");
 
 const { installStage } = require("./lib/install.js");
 const { authorStage, githubOnlyStage } = require("./lib/scenarios.js");
+const { archiveStage } = require("./lib/archive.js");
 const { DEFECTS, plantDefect } = require("./lib/defects.js");
 const { resolveRef } = require("./lib/ref.js");
 const { longPathGitEnvironment } = require("./lib/long-paths.js");
 
 const REPOSITORY_ROOT = path.join(__dirname, "..", "..");
-const ALL_STAGES = ["install", "author", "github-only"];
+const ALL_STAGES = ["install", "author", "github-only", "archive"];
 
 // The model each headless stage runs on, chosen by measurement on 2026-10-04, cheapest first:
 //   haiku   cannot carry these skills. Authoring: it never loaded forge-ops — invented a skill name,
@@ -58,7 +61,7 @@ const ALL_STAGES = ["install", "author", "github-only"];
 //           invented a seed-spec and went on to plan it.
 //   sonnet  every scenario green, two runs.
 // Stage 1 reaches no model at all and costs nothing.
-const DEFAULT_MODELS = { author: "sonnet", "github-only": "sonnet" };
+const DEFAULT_MODELS = { author: "sonnet", "github-only": "sonnet", archive: "sonnet" };
 
 function parseArguments(argumentList)
 {
@@ -236,6 +239,11 @@ function runOnce({ source, ref, stages, scenarios, model, budget, workDirectory,
     if (stages.includes("github-only"))
     {
         githubOnlyStage(context);
+    }
+
+    if (stages.includes("archive"))
+    {
+        archiveStage(context);
     }
 
     return { checks, runs };

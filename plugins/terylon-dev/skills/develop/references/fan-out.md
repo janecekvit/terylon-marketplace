@@ -4,7 +4,7 @@ More than one work item runs the whole chain once per item, with the leaders con
 
 ## State is per item, all the way down
 
-Every item carries its own `<slug>`, and every path derives from it — `docs/terylon/intake/<slug>-seed.md`, its ledger at `docs/terylon/ledgers/<slug>-ledger.md`, its worktree, its branch. Two runs must never share a seed-spec or a ledger; that is how an answer meant for one story ends up steering another.
+Every item carries its own `<slug>`, and every path derives from it — `docs/terylon/intake/<slug>-seed.md`, its ledger at `docs/terylon/ledgers/<slug>-ledger.md`, its worktree, its branch, and its own task in the archive, where the session has one. Two runs must never share a seed-spec or a ledger; that is how an answer meant for one story ends up steering another.
 
 ## Sequential intakes, concurrent builds
 
