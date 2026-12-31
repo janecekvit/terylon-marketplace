@@ -36,7 +36,7 @@ Only what **every** plugin above may need and that needs nothing itself. A compo
 | Skill | What it does |
 |---|---|
 | `delegate-to-repo-agents` | The convention for dispatching agents the *target* repository ships. Its load-bearing rule is a **capability test** — may the candidate change the files under examination? `Edit`, `Write` and unrestricted `Bash` all mean yes. Loaded by name by the personas in `terylon-dev`, `terylon-git` and `terylon-test`. |
-| `measure-token-spend` | Sums a session's token usage per tier (main thread, subagents), per agent type and per individual run, read from `~/.claude/projects/<slug>/<session>/`. Ships a dependency-free Node script that reads the transcripts **off-context** and prints only the totals. |
+| `measure-token-spend` | Sums a session's token usage per tier (main thread, subagents), per agent type and per individual run, read from `~/.claude/projects/<slug>/<session>/`. Ships a dependency-free Node script that reads the transcripts **off-context** and prints only the totals. With `--tree` the report also draws who dispatched whom: every subagent under its parent, with its own OET and that of its whole branch. |
 
 ## The spend hook
 

@@ -2,8 +2,8 @@
 name: measure-token-spend
 description: >-
   Use when you want to know what a Claude Code run cost in tokens — per tier (main thread vs
-  subagents) and per agent type — measured from the session's own transcripts, not from the
-  harness's notification figures. Runs after a pipeline build, or to compare a change's cost
+  subagents), per agent type and, with --tree, per dispatch — measured from the session's own
+  transcripts, not from the harness's notification figures. Runs after a pipeline build, or to compare a change's cost
   against a baseline. Reads local files only; no network.
 allowed-tools: Bash(node *) Read Glob
 ---
@@ -17,7 +17,7 @@ This skill is the single source of the measurement method. It exists to be run a
 ## Run it
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/measure-token-spend.js" [--project <slug>] [--session <id>] [--dir <path>] [--out <file>]
+node "${CLAUDE_SKILL_DIR}/scripts/measure-token-spend.js" [--project <slug>] [--session <id>] [--dir <path>] [--out <file>] [--top <n>] [--tree]
 ```
 
 | Flag | Meaning | Default |
@@ -27,6 +27,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/measure-token-spend.js" [--project <slug>] [--
 | `--dir <path>` | explicit project directory (overrides `--project`) | — |
 | `--out <file>` | also write the report to this path | stdout only |
 | `--top <n>` | how many individual agent runs the costliest-runs table lists | `10` |
+| `--tree` | also draw who dispatched whom, with the OET of every branch | off |
 
 With no arguments it measures the **newest session across every project** — which, run at the end of a session, is the one that just finished. The script prints a markdown report; `--out` additionally writes it to a file.
 
@@ -57,6 +58,23 @@ The weights live in `shared/weights.json` at the plugin root, as **ratios betwee
 | by tier | how much of the run was the main thread and how much was fanned out |
 | by agent type | which kind of agent the run spent itself on |
 | costliest individual runs | whether a type's total is many even runs or one runaway — the per-type table cannot tell them apart |
+
+## `--tree` — which dispatch made the run expensive
+
+The tables cannot say who dispatched whom. `--tree` appends a drawing that does, and changes nothing above it:
+
+```
+main thread · claude-opus-5-6 · OET 1,000 · branch 1,372
+├── leader — Build · claude-opus-5-6 · OET 300 · branch 367
+│   ├── developer — Task 1 · claude-opus-5-6 · OET 40 · branch 47
+│   │   └── Explore — Map the module · claude-opus-5-6 · OET 7 · branch 7
+│   └── Explore — Find the tests · claude-opus-5-6 · OET 20 · branch 20
+└── tester — Check · claude-opus-5-6 · OET 5 · branch 5 · [parent unknown]
+```
+
+- **A line** is the agent's type, its description, the model that answered, its own OET and the OET of its **branch**: itself and everything dispatched below it. The main thread's branch is the total of the first table.
+- **Siblings stand in the order they were started**, by the first time in each transcript. An agent without one comes last.
+- **`[parent unknown]`** marks an agent whose `.meta.json` is missing, damaged, names no parent the session has, or makes the agent its own ancestor. It stands under the main thread so that its spend still counts; the main thread did not necessarily dispatch it.
 
 ## Continuous collection, without being invoked
 

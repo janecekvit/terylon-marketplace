@@ -200,3 +200,17 @@ test("an unidentified trailing group is never carried — its key is positional"
 
     assert.strictEqual(secondPass.totals.output, 7);
 });
+
+test("the start is the first readable time, whatever the record's type, and null without one", () =>
+{
+    const text = toText(
+    [
+        { type: "summary" },
+        { type: "user", timestamp: "not a time" },
+        { type: "user", timestamp: "2030-01-01T00:00:02.000Z" },
+        { type: "assistant", timestamp: "2030-01-01T00:00:03.000Z", message: { id: "msg_a", usage: usage(1, 0, 0) } },
+    ]);
+
+    assert.strictEqual(transcript.sumAssistantUsage(text, null).totals.startedAt, Date.parse("2030-01-01T00:00:02.000Z"));
+    assert.strictEqual(transcript.sumAssistantUsage(toText([{ type: "user" }]), null).totals.startedAt, null);
+});

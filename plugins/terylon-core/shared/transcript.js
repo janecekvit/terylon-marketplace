@@ -50,6 +50,7 @@ function collectGroups(transcriptText)
     let assistantRecords = 0;
     let anonymousCount = 0;
     let model = null;
+    let startedAt = null;
 
     for (const line of String(transcriptText === null || transcriptText === undefined ? "" : transcriptText).split("\n"))
     {
@@ -67,7 +68,12 @@ function collectGroups(transcriptText)
             continue;
         }
 
-        if (!record || record.type !== ASSISTANT_RECORD_TYPE) { continue; }
+        if (!record) { continue; }
+
+        // The first record that carries a readable time; some transcripts open with one that has none.
+        if (startedAt === null && Number.isFinite(Date.parse(record.timestamp))) { startedAt = Date.parse(record.timestamp); }
+
+        if (record.type !== ASSISTANT_RECORD_TYPE) { continue; }
 
         const usage = record.message && record.message.usage;
 
@@ -102,7 +108,7 @@ function collectGroups(transcriptText)
         group.cacheWriteHour = readGroup(group, "cacheWriteHour", (usage[CACHE_WRITE_SPLIT_FIELD] || {})[CACHE_WRITE_HOUR_FIELD]);
     }
 
-    return { order, assistantRecords, model };
+    return { order, assistantRecords, model, startedAt };
 }
 
 function sumAssistantUsage(transcriptText, carryIn)
@@ -118,6 +124,7 @@ function sumAssistantUsage(transcriptText, carryIn)
         assistantRecords: collected.assistantRecords,
         messages: collected.order.length,
         model: collected.model,
+        startedAt: collected.startedAt,
     };
 
     const carried = carryIn && typeof carryIn.messageId === "string" ? carryIn : null;

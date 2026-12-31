@@ -23,9 +23,25 @@ const DIGIT_GROUP_SEPARATOR = /\B(?=(\d{3})+(?!\d))/g;
 // to answer.
 const DEFAULT_TOP_RUNS = 10;
 
+// A subagent's files are named "agent-<id>", while its children's metadata names the bare "<id>".
+const AGENT_FILE_PREFIX = "agent-";
+
+// The spawnDepth of an agent the main thread dispatched; its metadata carries no parentAgentId.
+const DIRECT_SPAWN_DEPTH = 1;
+
+// Stands for the main thread among the parents of the dispatch tree; a symbol, so no file name equals it.
+const MAIN_THREAD = Symbol("main thread");
+
+// Ends the line of an agent drawn under the main thread only because its real parent is unknown.
+const UNKNOWN_PARENT_MARK = " · [parent unknown]";
+
+// Any run of whitespace, control and text-direction characters: a line break would tear the tree
+// apart, an escape sequence would reach the terminal, a direction mark would reorder the figures.
+const WHITESPACE_OR_CONTROL_RUN = /[\s\p{Cc}\p{Bidi_Control}]+/gu;
+
 function parseArguments(argumentVector)
 {
-    const parsed = { directory: null, project: null, session: null, outputPath: null, topRuns: DEFAULT_TOP_RUNS };
+    const parsed = { directory: null, project: null, session: null, outputPath: null, topRuns: DEFAULT_TOP_RUNS, tree: false };
 
     for (let index = 0; index < argumentVector.length; index += 1)
     {
@@ -37,6 +53,7 @@ function parseArguments(argumentVector)
         else if (argument === "--project") { parsed.project = argumentVector[++index] ?? null; }
         else if (argument === "--session") { parsed.session = argumentVector[++index] ?? null; }
         else if (argument === "--out") { parsed.outputPath = argumentVector[++index] ?? null; }
+        else if (argument === "--tree") { parsed.tree = true; }
         else if (argument === "--top")
         {
             const requested = Number.parseInt(argumentVector[++index] ?? "", 10);
@@ -185,7 +202,7 @@ function sumUsage(transcriptPath)
 {
     // `model` is carried alongside the sums because the main thread has no .meta.json to read it
     // from — its records are the only place the model appears, and OET needs it to weight them.
-    const totals = { output: 0, cacheRead: 0, cacheWrite: 0, cacheWriteHour: 0, assistantRecords: 0, model: null };
+    const totals = { output: 0, cacheRead: 0, cacheWrite: 0, cacheWriteHour: 0, assistantRecords: 0, model: null, startedAt: null };
 
     let content;
 
@@ -209,6 +226,7 @@ function sumUsage(transcriptPath)
     totals.cacheWriteHour = summed.totals.cacheWriteHour;
     totals.assistantRecords = summed.totals.assistantRecords;
     totals.model = summed.totals.model;
+    totals.startedAt = summed.totals.startedAt;
 
     return totals;
 }
@@ -218,13 +236,20 @@ function readAgentMeta(metaPath)
     try
     {
         const meta = JSON.parse(fileSystem.readFileSync(metaPath, "utf8"));
-        return { type: meta.agentType || "unknown", model: typeof meta.model === "string" ? meta.model : null };
+
+        return {
+            type: meta.agentType || "unknown",
+            model: typeof meta.model === "string" ? meta.model : null,
+            description: typeof meta.description === "string" ? meta.description : "",
+            parentAgentId: meta.parentAgentId ?? null,
+            spawnDepth: meta.spawnDepth ?? null,
+        };
     }
     catch
     {
         // No meta file, or unreadable: the transcript still counts, only its label is unknown.
         // The transcript names the model then; without one the default row applies.
-        return { type: "unknown", model: null };
+        return { type: "unknown", model: null, description: "", parentAgentId: null, spawnDepth: null };
     }
 }
 
@@ -315,7 +340,7 @@ function measureSession(projectDirectory, sessionId, options)
 
         const model = oet.modelOf(usage.model, meta.model);
 
-        subagents.push({ identifier, type: meta.type, model, usage, oet: oet.outputEquivalentTokens(usage, model, weights) });
+        subagents.push({ ...meta, identifier, model, usage, oet: oet.outputEquivalentTokens(usage, model, weights) });
     }
 
     return {
@@ -340,7 +365,116 @@ function usageRow(label, output, cacheRead, cacheWrite, oetValue)
         + " | " + groupDigits(cacheWrite) + " | " + groupDigits(oetValue) + " |";
 }
 
-function formatReport(measurement, sessionId)
+// The agent that dispatched this one: MAIN_THREAD, an agent of the session, or null where the
+// metadata does not say, names an agent the session does not have, or makes an agent its own ancestor.
+function parentOf(subagent, byIdentifier)
+{
+    if (subagent.parentAgentId === null)
+    {
+        return subagent.spawnDepth === DIRECT_SPAWN_DEPTH ? MAIN_THREAD : null;
+    }
+
+    const parentIdentifier = AGENT_FILE_PREFIX + subagent.parentAgentId;
+    const visited = new Set();
+    let ancestor = byIdentifier.get(parentIdentifier);
+
+    while (ancestor !== undefined && !visited.has(ancestor.identifier))
+    {
+        if (ancestor === subagent) { return null; }
+
+        visited.add(ancestor.identifier);
+        // Without the check a missing parent would be looked up as "agent-null", which may exist.
+        ancestor = ancestor.parentAgentId === null ? undefined : byIdentifier.get(AGENT_FILE_PREFIX + ancestor.parentAgentId);
+    }
+
+    return byIdentifier.has(parentIdentifier) ? parentIdentifier : null;
+}
+
+// Start order; an agent without a start comes last, and the identifier settles a tie.
+function compareByStart(left, right)
+{
+    const leftStart = left.usage.startedAt ?? Number.MAX_SAFE_INTEGER;
+    const rightStart = right.usage.startedAt ?? Number.MAX_SAFE_INTEGER;
+
+    return leftStart - rightStart || (left.identifier < right.identifier ? -1 : 1);
+}
+
+function buildDispatchTree(measurement)
+{
+    const byIdentifier = new Map(measurement.subagents.map((subagent) => [subagent.identifier, subagent]));
+    const childrenByParent = new Map();
+
+    for (const subagent of measurement.subagents.slice().sort(compareByStart))
+    {
+        const parent = parentOf(subagent, byIdentifier);
+        const siblings = childrenByParent.get(parent ?? MAIN_THREAD) || [];
+
+        siblings.push({ subagent, parentKnown: parent !== null });
+        childrenByParent.set(parent ?? MAIN_THREAD, siblings);
+    }
+
+    function branchesOf(parentIdentifier)
+    {
+        return (childrenByParent.get(parentIdentifier) || []).map(({ subagent, parentKnown }) =>
+        {
+            const children = branchesOf(subagent.identifier);
+
+            return { subagent, parentKnown, children, branchOet: sumBranches(subagent.oet, children) };
+        });
+    }
+
+    const children = branchesOf(MAIN_THREAD);
+
+    return { children, branchOet: sumBranches(measurement.mainOet, children) };
+}
+
+function sumBranches(ownOet, children)
+{
+    return children.reduce((sum, child) => sum + child.branchOet, ownOet);
+}
+
+function treeLabel(name, model, ownOet, branchOet)
+{
+    const label = name + " · " + (model || "unknown") + " · OET " + groupDigits(ownOet) + " · branch " + groupDigits(branchOet);
+
+    return label.replace(WHITESPACE_OR_CONTROL_RUN, " ");
+}
+
+function treeLines(children, indent)
+{
+    return children.flatMap((child, index) =>
+    {
+        const isLast = index === children.length - 1;
+        const { subagent } = child;
+
+        // Only tells a blank description apart; treeLabel cleans the text.
+        const isBlank = subagent.description.replace(WHITESPACE_OR_CONTROL_RUN, "") === "";
+        const description = isBlank ? "no description" : subagent.description;
+        const label = treeLabel(subagent.type + " — " + description, subagent.model, subagent.oet, child.branchOet);
+        const line = indent + (isLast ? "└── " : "├── ") + label + (child.parentKnown ? "" : UNKNOWN_PARENT_MARK);
+
+        return [line, ...treeLines(child.children, indent + (isLast ? "    " : "│   "))];
+    });
+}
+
+function formatDispatchTree(measurement)
+{
+    const tree = buildDispatchTree(measurement);
+
+    return [
+        "",
+        "## Dispatch tree",
+        "",
+        "`OET` is the agent's own, `branch` adds everything dispatched below it. Siblings stand in start order.",
+        "",
+        "```",
+        treeLabel("main thread", measurement.main.model, measurement.mainOet, tree.branchOet),
+        ...treeLines(tree.children, ""),
+        "```",
+    ];
+}
+
+function formatReport(measurement, sessionId, options)
 {
     const subagentOutput = measurement.totals.output - measurement.main.output;
     const subagentCacheRead = measurement.totals.cacheRead - measurement.main.cacheRead;
@@ -394,6 +528,8 @@ function formatReport(measurement, sessionId)
         }
     }
 
+    if (options && options.tree) { lines.push(...formatDispatchTree(measurement)); }
+
     lines.push("");
     return lines.join("\n");
 }
@@ -403,7 +539,7 @@ function main()
     const parsed = parseArguments(process.argv.slice(2));
     const resolved = resolveSession(parsed);
     const measurement = measureSession(resolved.directory, resolved.session, { topRuns: parsed.topRuns });
-    const report = formatReport(measurement, resolved.session);
+    const report = formatReport(measurement, resolved.session, { tree: parsed.tree });
 
     process.stdout.write(report + "\n");
 
@@ -424,6 +560,7 @@ module.exports = {
     topRunsByOet,
     grandTotals,
     measureSession,
+    buildDispatchTree,
     formatReport,
 };
 

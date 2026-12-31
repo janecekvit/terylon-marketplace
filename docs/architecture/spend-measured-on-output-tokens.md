@@ -68,7 +68,8 @@ during the run   SubagentStop hook  ──▶  one event per completed subagent
                         │
                         └── reads only the bytes new since the last event; fails open
 
-at the end       measure-token-spend  ──▶  the whole-session report, three tables
+at the end       measure-token-spend  ──▶  the whole-session report, three tables;
+                                          --tree adds who dispatched whom
 
 both            shared/oet.js + shared/weights.json   one formula, so the two cannot drift
 ```
@@ -98,9 +99,9 @@ A hook rather than something the pipeline invokes, because **a run that ends bad
 
 | File | Role |
 |---|---|
-| `plugins/terylon-core/skills/measure-token-spend/SKILL.md` | `measure-token-spend` — the flags, the three tables, and why the notification figure is not a total |
-| `plugins/terylon-core/skills/measure-token-spend/scripts/measure-token-spend.js` | the whole-session sum: tier split, per-type totals, costliest individual runs |
-| `plugins/terylon-core/skills/measure-token-spend/scripts/measure-token-spend.test.js` | asserts the per-bucket and per-model weighting, the unknown-model fallback, and that the raw sums are unchanged by OET |
+| `plugins/terylon-core/skills/measure-token-spend/SKILL.md` | `measure-token-spend` — the flags, the three tables, the dispatch tree, and why the notification figure is not a total |
+| `plugins/terylon-core/skills/measure-token-spend/scripts/measure-token-spend.js` | the whole-session sum: tier split, per-type totals, costliest individual runs, and with `--tree` the OET of every dispatch branch |
+| `plugins/terylon-core/skills/measure-token-spend/scripts/measure-token-spend.test.js` | asserts the per-bucket and per-model weighting, the unknown-model fallback, that the raw sums are unchanged by OET, and that the dispatch tree loses no agent and adds up to the total |
 | `plugins/terylon-core/hooks/record-agent-spend.js` | the `SubagentStop` hook — one event per completed subagent, incremental, fails open |
 | `plugins/terylon-core/hooks/record-agent-spend.test.js` | asserts exit 0 on malformed input and that a partial trailing line is counted once and whole |
 | `plugins/terylon-core/shared/oet.js` | the single implementation of the formula, shared by the script and the hook |
