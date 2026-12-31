@@ -46,6 +46,8 @@ Run `resolve-forge`, then load that adapter's `forge-ops`, by name and plugin-qu
 
 Follow `list-review-requests`, `list-my-pull-requests` and `list-my-work-items`, in parallel, exactly as the adapter's reference writes them; you issue the calls yourself. They return the same keys on both forges.
 
+**One command per call, with the values written in**: no variable set in front of it, nothing chained behind it. This skill's grants match a command by its beginning, so anything else asks the person for a permission a read does not need.
+
 **A list that fails is reported as not read**, with the reason, and the other two are still shown. It is never shown as empty.
 
 ### 3. Work out where each own pull request stands
