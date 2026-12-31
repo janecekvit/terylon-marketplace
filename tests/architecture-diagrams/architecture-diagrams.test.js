@@ -195,7 +195,7 @@ test("every Mermaid block in docs/architecture and the README's plugin graph is 
         .map((fileName) => path.join(ARCHITECTURE_DIRECTORY, fileName));
     const blocks = architectureFiles.flatMap(mermaidBlocksOf).concat([pluginGraphBlock()]);
 
-    assert.ok(blocks.length >= 3, `expected at least the three architecture diagrams, found ${blocks.length}`);
+    assert.ok(blocks.length >= 2, `expected at least the two architecture diagrams, found ${blocks.length}`);
 
     for (const block of blocks)
     {
@@ -222,7 +222,7 @@ test("every flowchart in README.md and docs/ opens with its keyword and the ELK 
 {
     const flowcharts = documentedMermaidBlocks().filter((entry) => /^flowchart /m.test(entry.block));
 
-    assert.ok(flowcharts.length >= 5, `expected at least the five flowcharts, found ${flowcharts.length}`);
+    assert.ok(flowcharts.length >= 4, `expected at least the four flowcharts, found ${flowcharts.length}`);
 
     for (const { filePath, block } of flowcharts)
     {

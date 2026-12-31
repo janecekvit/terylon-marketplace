@@ -1,6 +1,6 @@
 # One source of truth, reached from two places
 
-**Status:** accepted, 2026-10-12, on work item #332 (criterion c10). **Superseded in part on 2026-10-21** by *the pane takes the owner's acts*, an ADR removed with the pane: the pane took the owner's acts on their cards, and only merge stayed a link to the console. **Superseded in part again on 2026-12-05**: `terylon-pane` was removed from the marketplace, so the PC reaches Agentic OS through `terylon-os` alone, as terylon-remote does. The one source of truth and the one `/mcp` stand. **Agentic OS on the owner's host holds every fact the owner works with, and is reached the same way from two places: from the PC, in Claude Desktop, with the whole pane, and from terylon-remote, through Remote Control, when the PC is off.** The pane only ever shows what Agentic OS is doing. It holds nothing and decides nothing; a decision is a link to the console.
+**Status:** superseded on 2026-12-31. Terylon, the system this decision is about, was shut down and `terylon-os`, its client here, was removed from the marketplace, so nothing below describes a current plugin; what a consumer changes is in [migrating](../onboarding/migrating.md#terylon-os-was-removed). Accepted on 2026-10-12, on work item #332 (criterion c10). **Superseded in part on 2026-10-21** by *the pane takes the owner's acts*, an ADR removed with the pane: the pane took the owner's acts on their cards, and only merge stayed a link to the console. **Superseded in part again on 2026-12-05**: `terylon-pane` was removed from the marketplace, so the PC reaches Agentic OS through `terylon-os` alone, as terylon-remote does. The one source of truth and the one `/mcp` stood until the removal. **Agentic OS on the owner's host holds every fact the owner works with, and is reached the same way from two places: from the PC, in Claude Desktop, with the whole pane, and from terylon-remote, through Remote Control, when the PC is off.** The pane only ever shows what Agentic OS is doing. It holds nothing and decides nothing; a decision is a link to the console.
 
 ## Context
 
@@ -58,4 +58,4 @@ The diagram below is copied from #332, rev 28, section *Use case: one source of 
 
 | File | Role |
 |---|---|
-| `plugins/terylon-os/.mcp.json` | the `terylon` server — `${TERYLON_URL}/mcp`, the one door every surface uses |
+| `plugins/terylon-os/.mcp.json`, removed with the plugin | the `terylon` server — `${TERYLON_URL}/mcp`, the one door every surface used |

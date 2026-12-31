@@ -222,7 +222,6 @@ function installStage({ source, ref, workDirectory, binDirectory, mcpBase, check
         {
             PATH: binDirectory + path.delimiter + process.env.PATH,
             ADO_ORGANIZATION: "contoso",
-            TERYLON_URL: `${mcpBase}/terylon`,
         },
     });
 

@@ -1,26 +1,14 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "terylon",
-  "description": "Terylon, a Claude Code plugin marketplace: the roles of a small development team (product owner, developer pipeline, reviewer, tester) on Azure DevOps or GitHub, and Terylon, the agentic OS extension.",
+  "description": "Terylon, a Claude Code plugin marketplace: the roles of a small development team (product owner, developer pipeline, reviewer, tester) on Azure DevOps or GitHub.",
   "owner": {
     "name": "Vít Janeček"
   },
+  "renames": {
+    "terylon-os": null
+  },
   "plugins": [
-    {
-      "name": "terylon-os",
-      "source": "./plugins/terylon-os",
-      "homepage": "https://github.com/janecekvit/terylon-marketplace/tree/main/plugins/terylon-os",
-      "repository": "https://github.com/janecekvit/terylon-marketplace",
-      "description": "Terylon itself — the owner's MCP endpoint (/mcp) as a server, and one skill per prompt it serves: briefing, hand-over, merge-gate, add-goal, review-plan, show-story; and lead, the way of working for the chat that leads Terylon. Works in any session, the terminal, SSH and Remote Control alike. Requires the TERYLON_URL environment variable; there is no default address.",
-      "category": "general",
-      "keywords": [
-        "terylon",
-        "mcp",
-        "leader",
-        "briefing",
-        "merge-gate"
-      ]
-    },
     {
       "name": "terylon-git",
       "source": "./plugins/terylon-git",
@@ -41,7 +29,7 @@
       "source": "./plugins/terylon-core",
       "homepage": "https://github.com/janecekvit/terylon-marketplace/tree/main/plugins/terylon-core",
       "repository": "https://github.com/janecekvit/terylon-marketplace",
-      "description": "The marketplace's root — the conventions every persona shares and per-agent token-spend measurement read from a session's own transcripts, and a hook that points a session with Terylon's knowledge base at it and asks a session that hit obstacles, once at its end, for a note. No git, forge, or MCP dependency. Successor to terylon-metrics.",
+      "description": "The marketplace's root — the conventions every persona shares and per-agent token-spend measurement read from a session's own transcripts. No git, forge, or MCP dependency. Successor to terylon-metrics.",
       "category": "general",
       "keywords": [
         "claude-code",

@@ -143,7 +143,7 @@ function serveLocal(localPath, ref, workDirectory)
     return `http://127.0.0.1:${fileSystem.readFileSync(portFile, "utf8").trim()}/marketplace.git`;
 }
 
-// The two remote MCP servers' stand-in (stubs/mcp-http-stub.js), one per pass; its base address.
+// The remote MCP server's stand-in (stubs/mcp-http-stub.js), one per pass; its base address.
 function startMcpStub(workDirectory)
 {
     const portFile = path.join(workDirectory, "mcp-stub.port");
